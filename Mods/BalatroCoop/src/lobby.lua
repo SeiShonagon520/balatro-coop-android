@@ -47,6 +47,11 @@ return function(C)
         }
     end
     function C.leave_room()
+        local room = C.state.room
+        if room.tcp and room.lobby_launch and not room.session_ended then
+            C.send_message("COOP_LEAVE|" .. room.lobby_launch.run_id)
+            C.flush_outgoing()
+        end
         C.disconnect_transport()
         C.state.room.connection_error = nil
         C.state.snapshots = {}
@@ -86,6 +91,15 @@ return function(C)
         C.state.room.recv_partial = ""
         C.state.room.lobby_launched = false
         C.state.room.lobby_launch = nil
+        room.pending_checkpoint = nil
+        room.checkpoint_write_ok = nil
+        room.last_checkpoint = nil
+        room.restore_offer = nil
+        room.session_ended = nil
+        room.reconnect_key = nil
+        room.result_definition = nil
+        room.result_outcome = nil
+        C.state.game.pending_hand = nil
         C.state.game.last_meta = nil
         C.state.room.peer_disconnected = false
         for id in pairs(C.state.game.players) do
@@ -203,6 +217,8 @@ return function(C)
         button("Environment check", "coop_environment", G.C.GREY)
         if not healthy then
             nodes[#nodes + 1] = row_text("Co-op unavailable. Open Environment check to resolve dependencies.", 0.23)
+        elseif C.state.room.session_ended then
+            button("Leave room", "coop_leave", G.C.GREY)
         elseif C.state.room.connecting then
             button("Cancel connection", "coop_cancel_connect", G.C.GREY)
         elseif not C.state.room.tcp and C.state.room.lobby_launched then
@@ -226,11 +242,11 @@ return function(C)
                 },
             }
             button("Reconnect", "coop_reconnect", G.C.GREEN)
-            button("Save co-op", "coop_save", G.C.BLUE)
+            button("Check co-op save", "coop_save", G.C.BLUE)
             button("Leave room", "coop_leave", G.C.GREY)
         elseif not C.state.room.tcp then
             address_panel(false)
-            local has_save, save_data = C.has_coop_save and C.has_coop_save()
+            local has_save, save_data = C.has_coop_save()
             if has_save and save_data then
                 local summary = C.is_zh()
                     and ("已有存档：底注 " .. tostring(save_data.ante or 1) .. " · 第 " .. tostring(save_data.round or 0) .. " 回合 (" .. tostring(save_data.saved_at or "") .. ")")
@@ -247,6 +263,7 @@ return function(C)
             else
                 button("Create room", "coop_create", G.C.GREEN)
             end
+            button("Co-op history", "coop_history", G.C.BLUE)
             nodes[#nodes + 1] = row_text("Join another player's room", 0.28)
             nodes[#nodes + 1] = row_text("LAN / public IPv4; optional :port", 0.23)
             nodes[#nodes + 1] = create_text_input({
@@ -275,53 +292,63 @@ return function(C)
             nodes[#nodes + 1] = bound_text("p1")
             nodes[#nodes + 1] = bound_text("p2")
             if not C.state.room.lobby_launched then
-                local keys, names = C.deck_options()
-                C.state.room.deck_keys = keys
-                local selected = 1
-                for i, k in ipairs(keys) do
-                    if k == l.decks[C.state.room.player_id or 1] then
-                        selected = i
-                    end
+                local offer = C.state.room.restore_offer
+                if offer and offer[2] == "LEGACY" then
+                    nodes[#nodes + 1] = row_text("Legacy saves may be out of sync.", 0.25)
+                    nodes[#nodes + 1] = row_text("Confirm both saves before pressing Ready.", 0.25)
                 end
-                nodes[#nodes + 1] = create_option_cycle({
-                    label = tr("Your deck"),
-                    options = names,
-                    current_option = selected,
-                    opt_callback = "coop_deck",
-                    w = 6,
-                    scale = 0.7,
-                })
-                if C.state.room.player_id == 1 then
-                    local stake_opts = {
-                        tr("White"), tr("Red"), tr("Green"), tr("Black"),
-                        tr("Blue"), tr("Purple"), tr("Orange"), tr("Gold"),
-                    }
+                if not offer then
+                    local keys, names = C.deck_options()
+                    C.state.room.deck_keys = keys
+                    local selected = 1
+                    for i, k in ipairs(keys) do
+                        if k == l.decks[C.state.room.player_id or 1] then
+                            selected = i
+                        end
+                    end
                     nodes[#nodes + 1] = create_option_cycle({
-                        label = tr("Stake / difficulty"),
-                        options = stake_opts,
-                        current_option = l.stake,
-                        opt_callback = "coop_stake",
+                        label = tr("Your deck"),
+                        options = names,
+                        current_option = selected,
+                        opt_callback = "coop_deck",
                         w = 6,
                         scale = 0.7,
                     })
-                    if not (C.state.room.room_server and C.state.room.room_server.resume_save) then
-                        nodes[#nodes + 1] = {
-                            n = G.UIT.R,
-                            config = { align = "cm", padding = 0.04 },
-                            nodes = {
-                                create_text_input({
-                                    ref_table = l,
-                                    ref_value = "seed",
-                                    coop_seed = true,
-                                    extended_corpus = true,
-                                    max_length = 16,
-                                    w = 3.2,
-                                    prompt_text = tr("Seed (optional)"),
-                                }),
-                                UIBox_button({ label = { tr("Paste Seed") }, button = "coop_paste_seed", minw = 1.6, minh = 0.42, scale = 0.26, colour = G.C.GREY, col = true }),
-                                UIBox_button({ label = { tr("Clear Seed") }, button = "coop_clear_seed", minw = 1.0, minh = 0.42, scale = 0.26, colour = G.C.GREY, col = true }),
-                            },
+                    if C.state.room.player_id == 1 then
+                        local stake_opts = {
+                            tr("White"), tr("Red"), tr("Green"), tr("Black"),
+                            tr("Blue"), tr("Purple"), tr("Orange"), tr("Gold"),
                         }
+                        nodes[#nodes + 1] = create_option_cycle({
+                            label = tr("Stake / difficulty"),
+                            options = stake_opts,
+                            current_option = l.stake,
+                            opt_callback = "coop_stake",
+                            w = 6,
+                            scale = 0.7,
+                        })
+                        if not (C.state.room.room_server and C.state.room.room_server.resume_save) then
+                            nodes[#nodes + 1] = {
+                                n = G.UIT.R,
+                                config = { align = "cm", padding = 0.04 },
+                                nodes = {
+                                    create_text_input({
+                                        ref_table = l,
+                                        ref_value = "seed",
+                                        coop_seed = true,
+                                        extended_corpus = true,
+                                        max_length = 16,
+                                        w = 3.2,
+                                        prompt_text = tr("Seed (optional)"),
+                                    }),
+                                    UIBox_button({ label = { tr("Paste Seed") }, button = "coop_paste_seed", minw = 1.6, minh = 0.42, scale = 0.26, colour = G.C.GREY, col = true }),
+                                    UIBox_button({ label = { tr("Clear Seed") }, button = "coop_clear_seed", minw = 1.0, minh = 0.42, scale = 0.26, colour = G.C.GREY, col = true }),
+                                },
+                            }
+                        end
+                    else
+                        nodes[#nodes + 1] = bound_text("difficulty")
+                        nodes[#nodes + 1] = bound_text("seed_display")
                     end
                 else
                     nodes[#nodes + 1] = bound_text("difficulty")
@@ -329,12 +356,11 @@ return function(C)
                 end
                 button("Ready / Cancel ready", "coop_ready", G.C.GREEN)
                 if C.state.room.player_id == 1 then
-                    local start_lbl = (C.state.room.room_server and C.state.room.room_server.resume_save)
-                        and "Resume together" or "Start together"
+                    local start_lbl = offer and "Resume together" or "Start together"
                     button(start_lbl, "coop_launch", G.C.RED)
                 end
             else
-                button("Save co-op", "coop_save", G.C.GREEN)
+                button("Check co-op save", "coop_save", G.C.GREEN)
             end
             button("Leave room", "coop_leave", G.C.GREY)
         end
@@ -510,7 +536,7 @@ return function(C)
         if G.FUNCS.go_to_menu and G.FUNCS.go_to_menu ~= C.hooks.menu_exit_wrapper then
             local original = G.FUNCS.go_to_menu
             C.hooks.menu_exit_wrapper = function(...)
-                if C.state.room.tcp or C.state.room.room_server then
+                if C.state.room.lobby_launched or C.state.room.tcp or C.state.room.room_server then
                     C.leave_room()
                 end
                 return original(...)
@@ -525,6 +551,23 @@ return function(C)
                 C.show_coop_stats()
             end
         end
+        G.FUNCS.coop_result_stats = function()
+            C.show_coop_stats(C.state.room.result_outcome, nil, "coop_result_back")
+        end
+        G.FUNCS.coop_result_back = function()
+            local room = C.state.room
+            room.result_overlay_return = true
+            local definition = room.result_definition()
+            room.result_overlay_return = nil
+            G.FUNCS.overlay_menu({ definition = definition, config = { no_esc = true } })
+        end
+        G.FUNCS.coop_history = function() C.show_coop_history(1) end
+        G.FUNCS.coop_history_page = function(e) C.show_coop_history(e.config.ref_table.page) end
+        G.FUNCS.coop_history_entry = function(e)
+            local data = e.config.ref_table
+            C.show_coop_stats(data.outcome, data, "coop_history_back")
+        end
+        G.FUNCS.coop_history_back = function() C.show_coop_history(C.state.ui.history_page or 1) end
         G.FUNCS.coop_paste_seed = function()
             local text = (G.F_LOCAL_CLIPBOARD and G.CLIPBOARD) or (love.system and love.system.getClipboardText and love.system.getClipboardText()) or ""
             local cleaned = tostring(text):upper():gsub("[^A-Z0-9]", ""):sub(1, 16)
@@ -674,6 +717,7 @@ return function(C)
             C.show_lobby()
         end
         G.FUNCS.coop_close = function()
+            if C.state.room.session_ended then return G.FUNCS.coop_leave() end
             C.state.ui.lobby_open = false
             G.FUNCS.exit_overlay_menu()
         end
@@ -698,11 +742,21 @@ return function(C)
             end
             C.show_lobby()
         end
-        G.FUNCS.coop_create_resume = function()
-            local has_save, save_data = C.has_coop_save and C.has_coop_save()
+        local function create_resume(confirm_legacy)
+            local has_save, save_data = C.has_coop_save()
             if not has_save or not save_data then
                 C.state.room.lobby.status = tr("No saved co-op run found.")
                 C.show_lobby()
+                return
+            end
+            if save_data.legacy and not confirm_legacy then
+                G.FUNCS.overlay_menu({ definition = create_UIBox_generic_options({
+                    back_func = "coop_lobby", contents = {
+                        row_text("Legacy saves may be out of sync.", 0.31),
+                        row_text("Confirm both saves before pressing Ready.", 0.26),
+                        UIBox_button({ label = { tr("Load legacy save") }, button = "coop_confirm_legacy", minw = 5 }),
+                    },
+                }) })
                 return
             end
             C.leave_room()
@@ -725,6 +779,8 @@ return function(C)
             end
             C.show_lobby()
         end
+        G.FUNCS.coop_create_resume = function() create_resume(false) end
+        G.FUNCS.coop_confirm_legacy = function() create_resume(true) end
         G.FUNCS.coop_join = function()
             C.leave_room()
             C.connect_room(C.state.room.lobby.ip)
@@ -741,12 +797,7 @@ return function(C)
             C.show_lobby()
         end
         G.FUNCS.coop_save = function()
-            if C.save_coop_session then
-                C.save_coop_session(false)
-            end
-            if C.state.room.tcp then
-                C.send_message("COOP_SAVE_NOW")
-            end
+            C.save_coop_session()
             C.show_lobby()
         end
         G.FUNCS.coop_leave = function()
@@ -768,9 +819,15 @@ return function(C)
         end
         G.FUNCS.coop_ready = function()
             local id = C.state.room.player_id
-            if id then
-                C.send_message("LOBBY_READY|" .. (C.state.room.lobby.ready[id] and "0" or "1"))
+            if not id then return end
+            local ready = not C.state.room.lobby.ready[id]
+            local offer = C.state.room.restore_offer
+            if ready and offer and not C.can_resume_room(offer) then
+                C.connection_error("CHECKPOINT_MISMATCH")
+                C.show_lobby()
+                return
             end
+            C.send_message("LOBBY_READY|" .. (ready and "1" or "0") .. (offer and "|MATCH" or ""))
         end
         G.FUNCS.coop_launch = function()
             C.send_message("LOBBY_START")
@@ -852,17 +909,41 @@ return function(C)
             end
             return true
         end
+        if k == "PLAYER_SLOT" then
+            C.state.room.player_id = tonumber(p[2])
+            return true
+        end
+        if k == "ROOM_KEY" then
+            C.state.room.reconnect_key = p[2]
+            return true
+        end
+        if k == "ROOM_RESTORE" then
+            C.state.room.restore_offer = p
+            C.state.ui.refresh_lobby = true
+            return true
+        end
+        if k == "ROOM_ENDED" then
+            C.state.room.session_ended = true
+            C.stop_auto_reconnect(false)
+            C.disconnect_transport()
+            l.status = tr(p[2] or "This co-op room has ended.")
+            C.state.room.restore_offer = nil
+            G.SETTINGS.paused = true
+            C.show_lobby()
+            return true
+        end
         if k == "PEER_LEFT" then
+            if C.state.room.session_ended or C.state.game.pending_shared_loss or G.STATE == G.STATES.GAME_OVER then return true end
             l.status = tr("Other player disconnected. Leave room to restart.")
             C.state.room.peer_disconnected = true
             if C.state.room.lobby_launched then
-                if C.save_coop_session then C.save_coop_session(true) end
                 G.SETTINGS.paused = true
                 C.show_lobby()
             end
             return true
         end
         if k == "PEER_REJOINED" then
+            if C.state.room.session_ended then return true end
             C.state.room.peer_disconnected = false
             C.state.game.last_meta = nil
             l.status = tr("Partner reconnected! Resuming run...")
@@ -884,10 +965,8 @@ return function(C)
             l.seed_display = tr("Shared Seed") .. ": " .. (#s > 0 and s or tr("Random Seed"))
             return true
         end
-        if k == "COOP_SAVE_NOW" then
-            if C.save_coop_session then
-                C.save_coop_session(false)
-            end
+        if k == "COOP_CHECKPOINT" then
+            C.queue_coop_checkpoint(p)
             return true
         end
         if k == "REJOIN_STATE" then
@@ -939,7 +1018,7 @@ return function(C)
                 seed = p[3],
                 deck = deck,
                 decks = { p[4], p[5] },
-                pending_start = true,
+                pending_start = true, run_id = p[6], player_id = id,
             }
             C.state.room.lobby_launched = true
             C.state.room.peer_disconnected = false
@@ -991,7 +1070,7 @@ return function(C)
 
     C.protocol.register(
         "client",
-        { "COOP_PONG", "COOP_SAVE_NOW", "LOBBY_LAUNCH", "LOBBY_RESUME", "LOBBY_SEED", "LOBBY_STATE", "PEER_LEFT", "PEER_REJOINED", "PLAYER_META", "REJOIN_STATE", "ROOM_ERROR" },
+        { "COOP_PONG", "COOP_CHECKPOINT", "ROOM_RESTORE", "ROOM_ENDED", "PLAYER_SLOT", "ROOM_KEY", "LOBBY_LAUNCH", "LOBBY_RESUME", "LOBBY_SEED", "LOBBY_STATE", "PEER_LEFT", "PEER_REJOINED", "PLAYER_META", "REJOIN_STATE", "ROOM_ERROR" },
         handle
     )
 end

@@ -1,6 +1,6 @@
 return function(C)
     C.MOD_VERSION = SMODS.current_mod.version
-    C.PROTOCOL_VERSION = "BCOOP_2"
+    C.PROTOCOL_VERSION = "BCOOP_3"
     C.DEBUG = SMODS.current_mod.config and SMODS.current_mod.config.debug == true or false
     C.state = {
         room = {},

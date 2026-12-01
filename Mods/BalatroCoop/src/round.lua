@@ -257,11 +257,11 @@ return function(C)
             if funcs[name] and funcs[name] ~= C.hooks.round_input_wrappers[name] then
                 local original = funcs[name]
                 local wrapper = function(...)
-                    if not C.state.room.lobby_launched or not C.state.room.tcp then
+                    if not C.state.room.lobby_launched then
                         return original(...)
                     end
                     if
-                        C.state.room.peer_disconnected
+                        not C.state.room.tcp or C.state.room.session_ended or C.state.room.peer_disconnected
                         or (C.state.game.active_round_id and C.state.game.pending_shared_win)
                     then
                         return

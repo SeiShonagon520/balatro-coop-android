@@ -20,7 +20,6 @@ return function(C)
 
     function C.reset_coop_stats()
         C.state.stats = default_stats()
-        C.state.ui.stats_shown_for_run = false
     end
 
     function C.encode_stats(st)
@@ -62,8 +61,9 @@ return function(C)
         }
     end
 
-    function C.show_coop_stats(outcome)
-        local st = C.state.stats or default_stats()
+    function C.show_coop_stats(outcome, record, back_func)
+        local st = record and record.stats or C.state.stats or default_stats()
+        local player_id = record and record.player_id or C.state.room.player_id
         local sum = (st.p1_total or 0) + (st.p2_total or 0)
         local p1_pct = sum > 0 and math.floor((st.p1_total / sum) * 100 + 0.5) or 50
         local p2_pct = sum > 0 and (100 - p1_pct) or 50
@@ -91,12 +91,12 @@ return function(C)
         if mvp_id == 0 then
             mvp_line = zh and "本局 MVP：势均力敌（平分秋色）" or "MVP: Tie!"
         else
-            local tag = (C.state.room.player_id == mvp_id) and (zh and "（你）" or " (You)") or (zh and "（队友）" or " (Partner)")
+            local tag = (player_id == mvp_id) and (zh and "（你）" or " (You)") or (zh and "（队友）" or " (Partner)")
             mvp_line = (zh and ("本局 MVP：玩家 P" .. mvp_id .. tag) or ("MVP: Player P" .. mvp_id .. tag))
         end
 
         local function player_card(id, total, pct, hands, best, best_hand, mvps)
-            local is_me = C.state.room.player_id == id
+            local is_me = player_id == id
             local is_mvp = mvp_id == id
             local header = "P" .. id .. (is_me and (zh and " (我方)" or " (You)") or (zh and " (队友)" or " (Partner)")) .. (is_mvp and " [MVP]" or "")
             local lines = {
@@ -132,10 +132,77 @@ return function(C)
 
         G.FUNCS.overlay_menu({
             definition = create_UIBox_generic_options({
-                back_func = "exit_overlay_menu",
+                back_func = back_func or "exit_overlay_menu",
                 contents = nodes,
             }),
         })
+    end
+
+    function C.install_result_hooks()
+        local native_win = create_UIBox_win
+        local native_loss = create_UIBox_game_over
+        local function add_result(native, outcome)
+            local definition = native()
+            local room = C.state.room
+            if not room.lobby_launched or not room.lobby_launch
+                or G.GAME.balatro_coop_run ~= room.lobby_launch.run_id
+            then
+                return definition
+            end
+            local display = outcome == "LOSS" and G.GAME.balatro_coop_won and "WIN" or outcome
+            if not room.result_overlay_return then
+                C.record_coop_outcome(display)
+                if outcome == "WIN" then G.GAME.balatro_coop_won = true end
+                if outcome == "LOSS" then
+                    C.close_coop_checkpoint()
+                    C.send_message("RUN_FINISHED|" .. room.lobby_launch.run_id)
+                end
+            end
+            local column = definition.nodes[1].nodes[2]
+            column.nodes[#column.nodes + 1] = UIBox_button({
+                label = { tr("CO-OP STATS") }, button = "coop_result_stats",
+                colour = G.C.BLUE, minw = 3, minh = 0.55, scale = 0.33,
+            })
+            room.result_definition = outcome == "WIN" and create_UIBox_win or create_UIBox_game_over
+            room.result_outcome = display
+            return definition
+        end
+        function create_UIBox_win() return add_result(native_win, "WIN") end
+        function create_UIBox_game_over() return add_result(native_loss, "LOSS") end
+    end
+
+    function C.show_coop_history(page)
+        local records = C.coop_results()
+        local start = (page - 1) * 6 + 1
+        local contents = { row_text(tr("Co-op history"), 0.42) }
+        if #records == 0 then contents[#contents + 1] = row_text(tr("No finished co-op runs yet.")) end
+        for i = start, math.min(start + 5, #records) do
+            local data = records[i]
+            local outcome = tr(data.outcome == "WIN" and "Victory" or "Defeat")
+            contents[#contents + 1] = UIBox_button({
+                label = { data.saved_at .. " · " .. outcome .. " · " .. tostring(data.seed) },
+                button = "coop_history_entry", ref_table = data,
+                minw = 6, minh = 0.45, scale = 0.3, col = true,
+            })
+        end
+        local pages = { n = G.UIT.R, config = { align = "cm", padding = 0.1 }, nodes = {} }
+        if page > 1 then
+            pages.nodes[#pages.nodes + 1] = UIBox_button({
+                label = { tr("Previous") }, button = "coop_history_page", ref_table = { page = page - 1 },
+                minw = 2, minh = 0.4, scale = 0.28, col = true,
+            })
+        end
+        if start + 5 < #records then
+            pages.nodes[#pages.nodes + 1] = UIBox_button({
+                label = { tr("Next") }, button = "coop_history_page", ref_table = { page = page + 1 },
+                minw = 2, minh = 0.4, scale = 0.28, col = true,
+            })
+        end
+        contents[#contents + 1] = pages
+        C.state.ui.history_page = page
+        G.FUNCS.overlay_menu({ definition = create_UIBox_generic_options({
+            back_func = "coop_lobby", contents = contents,
+        }) })
     end
 
     local function handle(message)

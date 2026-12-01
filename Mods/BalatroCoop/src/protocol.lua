@@ -41,7 +41,7 @@ return function(C)
             return
         end
         local handler = P.server[name]
-        if not handler then
+        if not handler or (self.ended and name ~= "COOP_HELLO") then
             return
         end
         if name:match("^MARKET_") or name == "COOP_CURSOR" or name == "NATIVE_COLLECTION" then

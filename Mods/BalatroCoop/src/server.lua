@@ -27,6 +27,12 @@ return function(C)
             scores = r and { [1] = r.scores and r.scores[1] or 0, [2] = r.scores and r.scores[2] or 0 } or {},
             hands = r and { [1] = r.hands and r.hands[1] or 1, [2] = r.hands and r.hands[2] or 1 } or {},
             done = {},
+            attempts = r and r.attempts or {},
+            run_id = r and r.run_id,
+            checkpoint = r and r.checkpoint,
+            checkpoint_phase = r and r.checkpoint_phase,
+            checkpoint_round = r and r.round,
+            checkpoint_rev = r and r.rev,
             decks = r and { (r.decks and r.decks[1]) or "b_red", (r.decks and r.decks[2]) or "b_red" } or { "b_red", "b_red" },
             ready = { false, false },
             stake = r and (r.stake or 1) or 1,
@@ -36,6 +42,7 @@ return function(C)
             lost = r and (r.lost == true) or false,
             settled = r and (r.settled == true) or false,
             focus = r and r.focus ~= "" and r.focus or nil,
+            blindready = {},
             run_setup = r and r.run_setup ~= "" and r.run_setup or nil,
             blind_setup = r and r.blind_setup ~= "" and r.blind_setup or nil,
             resume_save = r or nil,
@@ -50,6 +57,23 @@ return function(C)
             },
         }, Room)
     end
+    function Room:make_checkpoint(phase)
+        if self.checkpoint_phase == phase and self.checkpoint_round == self.round and self.checkpoint_rev == self.rev then
+            return
+        end
+        self.checkpoint_round, self.checkpoint_rev = self.round, self.rev
+        self.checkpoint = string.format("%.0f-%d-%d", socket.gettime() * 1000000, self.round, self.rev)
+        self.checkpoint_phase = phase
+        self:all(C.encode_session_state("COOP_CHECKPOINT", self))
+    end
+
+    function Room:finish_room(message)
+        if self.ended then return end
+        self.ended = true
+        if self.market then self.market.tx = nil end
+        self:all("ROOM_ENDED|" .. message)
+    end
+
     function Room:rejoin_sync(id)
         self:snapshot()
         self:send(id, C.encode_session_state("REJOIN_STATE", self))
@@ -83,6 +107,12 @@ return function(C)
             self.started and "1" or "0",
         }, "|"))
         self:all("LOBBY_SEED|" .. tostring(self.custom_seed or ""))
+        local r = self.resume_save
+        if r then
+            local args = r.legacy and { "ROOM_RESTORE", "LEGACY", r.seed, r.stake, r.decks[1], r.decks[2] }
+                or { "ROOM_RESTORE", "CHECKPOINT", r.run_id, r.checkpoint }
+            self:all(table.concat(args, "|"))
+        end
     end
     function Room:phase_snapshot()
         if self.focus then
@@ -128,8 +158,18 @@ return function(C)
                 return
             end
             self.clients[id].version = true
+            self.clients[id].checkpoints = "," .. (p[4] or "") .. ","
+            if self.started and (self.ended or self.completed or self.lost) then
+                self:send(id, "ROOM_ENDED|This co-op room has ended.")
+                return
+            end
             self:send(id, "COOP_PROTOCOL|" .. C.PROTOCOL_VERSION)
             if self.started then
+                if p[5] ~= self.run_id or tonumber(p[6]) ~= id then
+                    self:send(id, "ROOM_ERROR|ROOM_FULL")
+                    self.clients[id].closing = true
+                    return
+                end
                 self:rejoin_sync(id)
             else
                 self:snapshot()
@@ -143,18 +183,18 @@ return function(C)
             self:send(id, "COOP_PONG|" .. tostring(p[2] or ""))
             return
         end
-        if k == "LOBBY_SEED" and id == 1 and not self.started then
+        if k == "LOBBY_SEED" and id == 1 and not self.started and not self.resume_save then
             local cleaned = tostring(p[2] or ""):upper():gsub("[^A-Z0-9]", ""):sub(1, 16)
             self.custom_seed = cleaned
             self:snapshot()
             return
         end
-        if k == "LOBBY_DECK" and not self.started and p[2] and p[2]:match("^b_[%w_]+$") then
+        if k == "LOBBY_DECK" and not self.started and not self.resume_save and p[2] and p[2]:match("^b_[%w_]+$") then
             self.decks[id] = p[2]
             self.ready[id] = false
             self:snapshot()
             return
-        elseif k == "LOBBY_STAKE" and id == 1 and not self.started then
+        elseif k == "LOBBY_STAKE" and id == 1 and not self.started and not self.resume_save then
             local n = tonumber(p[2])
             if n and n >= 1 and n <= 8 and n % 1 == 0 then
                 self.stake = n
@@ -163,6 +203,12 @@ return function(C)
             end
             return
         elseif k == "LOBBY_READY" and not self.started then
+            local r = self.resume_save
+            local key = r and not r.legacy and ("," .. r.run_id .. ":" .. r.checkpoint .. ",")
+            if p[2] == "1" and r and (p[3] ~= "MATCH" or key and not self.clients[id].checkpoints:find(key, 1, true)) then
+                self:send(id, "ROOM_ERROR|CHECKPOINT_MISMATCH")
+                return
+            end
             self.ready[id] = p[2] == "1"
             self:snapshot()
             return
@@ -177,7 +223,9 @@ return function(C)
                 return
             end
             self.started = true
+            self.run_id = self.run_id or ("lan-" .. string.format("%.0f", socket.gettime() * 1000000))
             if self.resume_save then
+                if self.resume_save.legacy then self.checkpoint = "legacy" end
                 self.seed = self.seed or tostring(math.floor(socket.gettime() * 1000) % 100000000)
                 self:all(C.encode_session_state("LOBBY_RESUME", self))
                 self:all(C.encode_stats(self.stats))
@@ -205,7 +253,7 @@ return function(C)
                         .. "|"
                         .. self.decks[1]
                         .. "|"
-                        .. self.decks[2]
+                        .. self.decks[2] .. "|" .. self.run_id
                 )
             end
             return
@@ -213,10 +261,15 @@ return function(C)
         if not self.started then
             return
         end
-        if k == "COOP_SAVE_NOW" then
-            self:all("COOP_SAVE_NOW")
+        if k == "RUN_FINISHED" and p[2] == self.run_id and self.lost then
+            self.completed = true
             return
         end
+        if k == "COOP_LEAVE" and p[2] == self.run_id and not self.lost then
+            self:finish_room("A player left the run.")
+            return
+        end
+        if self.ended or self.completed then return end
         if k == "PLAYER_META" and #msg < 16000 then
             self:all("PLAYER_META|" .. id .. "|" .. table.concat(p, "|", 2))
             return
@@ -234,6 +287,7 @@ return function(C)
             self.lost = false
             self.done = {}
             self.rev = 0
+            self.attempts = {}
             self.settled = false
             self.focus = nil
             self.blindready = {}
@@ -255,6 +309,7 @@ return function(C)
             self.done = {}
             self.scores = {}
             self.hands = {}
+            self.attempts = {}
             self.won = false
             self.lost = false
             self.settled = false
@@ -288,6 +343,9 @@ return function(C)
             end
             self.focus = table.concat(p, "|", 2)
             self:phase_snapshot()
+            if not self.blindcommit and (self.target == 0 or self.settled) then
+                self:make_checkpoint("BLIND:" .. p[2] .. ":" .. p[3])
+            end
             return
         end
         if k == "READY" and p[2] == "BLIND" and #p == 6 then
@@ -332,13 +390,15 @@ return function(C)
             self:phase_snapshot()
             return
         end
-        if k == "HAND_PLAYED" and #p == 6 and tonumber(p[5]) == self.round and self.target > 0 then
+        if k == "HAND_PLAYED" and #p == 7 and tonumber(p[5]) == self.round and self.target > 0 then
             local score = finite(p[3])
             local hands = finite(p[6])
-            if not score or score < 0 or not hands then
+            local attempt = finite(p[7])
+            if not score or score < 0 or not hands or not attempt or attempt % 1 ~= 0 or attempt < 1 then
                 return
             end
-            if not self.lost and not self.settled then
+            if not self.lost and not self.settled and attempt == (self.attempts[id] or 0) + 1 then
+                self.attempts[id] = attempt
                 self.rev = self.rev + 1
                 self.done = {}
                 self.total = self.total + score
@@ -381,18 +441,9 @@ return function(C)
                 self:all("PLAYER_SCORE|" .. id .. "|" .. self.scores[id])
                 self:all("BLIND_SCORE|" .. self.total .. "|" .. self.target)
             end
-            self:all("HAND_RESULT|" .. id .. "|" .. self.total .. "|" .. self.target .. "|" .. self.round)
+            self:all("HAND_RESULT|" .. id .. "|" .. self.total .. "|" .. self.target .. "|" .. self.round .. "|" .. attempt)
             if not self.won and not self.lost and self.total >= self.target then
                 self.won = true
-                if self.stats then
-                    local s1, s2 = self.scores[1] or 0, self.scores[2] or 0
-                    if s1 > s2 then
-                        self.stats.p1_mvps = (self.stats.p1_mvps or 0) + 1
-                    elseif s2 > s1 then
-                        self.stats.p2_mvps = (self.stats.p2_mvps or 0) + 1
-                    end
-                    self:all(C.encode_stats(self.stats))
-                end
                 self:all("BLIND_WON|" .. self.total .. "|" .. self.target .. "|" .. self.round)
             elseif
                 not self.won
@@ -414,7 +465,14 @@ return function(C)
             self.done[id] = true
             if self.clients[2] and self.done[1] and self.done[2] and not self.settled then
                 self.settled = true
+                local s1, s2 = self.scores[1] or 0, self.scores[2] or 0
+                if s1 ~= s2 then
+                    local field = s1 > s2 and "p1_mvps" or "p2_mvps"
+                    self.stats[field] = self.stats[field] + 1
+                end
+                self:all(C.encode_stats(self.stats))
                 self:all("ROUND_SETTLE|" .. self.round .. "|" .. self.rev)
+                self:make_checkpoint("EVAL")
             end
         end
     end
@@ -491,7 +549,8 @@ return function(C)
         "BLIND_SETUP",
         "COOP_HELLO",
         "COOP_PING",
-        "COOP_SAVE_NOW",
+        "COOP_LEAVE",
+        "RUN_FINISHED",
         "HAND_PLAYED",
         "LOBBY_DECK",
         "LOBBY_READY",

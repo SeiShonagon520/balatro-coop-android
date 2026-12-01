@@ -187,6 +187,7 @@ return function(C)
                 t.yes[id] = true
                 if t.yes[1] and t.yes[2] then
                     t.phase = "commit"
+                    t.started = socket.gettime()
                     local item = t.kind == "BUY" and m.items[t.slot]
                     t.pack_purchase = item and item.group == "pack"
                     self:all("MARKET_COMMIT|" .. m.epoch .. "|" .. t.id)
@@ -223,9 +224,7 @@ return function(C)
                 t.done[id] = true
                 self:market_finish()
             elseif k == "MARKET_FAILED" then
-                -- A commit may already have changed the other player's run. Never
-                -- blindly retry it or charge again; keep the market locked.
-                self:all("MARKET_ERROR|Transaction failed; market locked to prevent duplicate payment")
+                self:finish_room("Shop transaction interrupted. Resume from the last shared checkpoint.")
             end
             return
         end
@@ -234,6 +233,8 @@ return function(C)
         local t = self.market and self.market.tx
         if t and t.phase == "prepare" and socket.gettime() - t.started > 12 then
             self:market_abort("Player did not respond; no money charged")
+        elseif t and t.phase == "commit" and socket.gettime() - t.started > 30 then
+            self:finish_room("Shop transaction interrupted. Resume from the last shared checkpoint.")
         end
     end
 

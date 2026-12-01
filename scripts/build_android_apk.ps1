@@ -24,6 +24,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$coopVersion = (Get-Content -LiteralPath (Join-Path $CoopDir "BalatroCoop.json") -Raw | ConvertFrom-Json).version
+if ($coopVersion -notmatch '^[0-9A-Za-z.-]+$') { throw "Invalid BalatroCoop version" }
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
@@ -36,6 +38,8 @@ if (-not (Test-Path $zipalign) -or -not (Test-Path $apksigner)) {
 $work = Join-Path $env:TEMP ("balatro_apk_build_" + [Guid]::NewGuid().ToString("N").Substring(0, 8))
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 
+$gameZip = $null
+$apkZip = $null
 try {
     # 1. Pack smods + BalatroCoop into BalatroCoop_Android_Mods.zip (POSIX '/' paths)
     $modsZip = Join-Path $work "BalatroCoop_Android_Mods.zip"
@@ -52,6 +56,27 @@ try {
     $gameArchive = Join-Path $BalatroDir "Balatro.exe"
     if (-not (Test-Path $gameArchive)) { $gameArchive = Join-Path $BalatroDir "game.love" }
     if (-not (Test-Path $gameArchive)) { throw "Balatro.exe or game.love not found in $BalatroDir" }
+
+    # The Windows executable prepends LÖVE to the ZIP. ZipArchive expects ZIP-relative offsets.
+    if ([IO.Path]::GetExtension($gameArchive) -eq ".exe") {
+        $bytes = [IO.File]::ReadAllBytes($gameArchive)
+        $end = $bytes.Length - 22
+        $min = [Math]::Max(0, $end - 65535)
+        while ($end -ge $min -and (
+            [BitConverter]::ToUInt32($bytes, $end) -ne 0x06054b50 -or
+            $end + 22 + [BitConverter]::ToUInt16($bytes, $end + 20) -ne $bytes.Length
+        )) { $end-- }
+        if ($end -lt $min) { throw "No ZIP directory in Balatro.exe" }
+        $offset = $end - [long][BitConverter]::ToUInt32($bytes, $end + 12) -
+            [long][BitConverter]::ToUInt32($bytes, $end + 16)
+        if ($offset -lt 0 -or [BitConverter]::ToUInt32($bytes, $offset) -ne 0x04034b50) {
+            throw "Invalid ZIP offset in Balatro.exe"
+        }
+        $gameArchive = Join-Path $work "game.love"
+        $innerZip = [IO.File]::Create($gameArchive)
+        try { $innerZip.Write($bytes, $offset, $bytes.Length - $offset) }
+        finally { $innerZip.Dispose() }
+    }
 
     $unsignedApk = Join-Path $work "unsigned.apk"
     Copy-Item -LiteralPath $BaseApk -Destination $unsignedApk -Force
@@ -78,6 +103,7 @@ try {
 
     # 3. Patch assets/main.lua to auto-extract bundled Mods on first Android launch
     $mainEntry = $apkZip.GetEntry("assets/main.lua")
+    if (-not $mainEntry) { throw "Game archive is missing main.lua" }
     $reader = New-Object System.IO.StreamReader($mainEntry.Open(), [System.Text.Encoding]::UTF8)
     $mainText = $reader.ReadToEnd()
     $reader.Dispose()
@@ -87,14 +113,14 @@ try {
 do
     local ok, err = pcall(function()
         if love and love.system and love.system.getOS() == "Android" then
-            local marker = "Mods/.bundled_bcoop_0.2.2_v5"
+            local marker = "Mods/.bundled_bcoop___COOP_VERSION__"
             if not love.filesystem.getInfo(marker) or not love.filesystem.getInfo("Mods/BalatroCoop/main.lua") or not love.filesystem.getInfo("Mods/smods/version.lua") then
                 local zip_data = love.filesystem.read("BalatroCoop_Android_Mods.zip")
                 if zip_data then
-                    love.filesystem.write("__bundled_mods.zip", zip_data)
+                    assert(love.filesystem.write("__bundled_mods.zip", zip_data))
                     if love.filesystem.mount("__bundled_mods.zip", "__bundled_mods__") then
                         local function copy_tree(src, dst)
-                            love.filesystem.createDirectory(dst)
+                            assert(love.filesystem.createDirectory(dst))
                             for _, item in ipairs(love.filesystem.getDirectoryItems(src)) do
                                 local sp = src .. "/" .. item
                                 local dp = dst .. "/" .. item
@@ -103,15 +129,17 @@ do
                                     copy_tree(sp, dp)
                                 elseif info then
                                     local content = love.filesystem.read(sp)
-                                    if content then love.filesystem.write(dp, content) end
+                                    assert(content and love.filesystem.write(dp, content))
                                 end
                             end
                         end
                         copy_tree("__bundled_mods__", "Mods")
                         love.filesystem.unmount("__bundled_mods.zip")
+                    else
+                        error("Cannot mount bundled Mods")
                     end
                     love.filesystem.remove("__bundled_mods.zip")
-                    love.filesystem.write(marker, "0.2.2")
+                    assert(love.filesystem.write(marker, "__COOP_VERSION__"))
                     os.exit(0)
                 end
             end
@@ -120,7 +148,7 @@ do
     if not ok then print("[BalatroAutoMods] " .. tostring(err)) end
 end
 -- END_BALATRO_AUTO_MODS
-'@ -replace "`r`n", "`n"
+'@ -replace "`r`n", "`n" -replace "__COOP_VERSION__", $coopVersion
 
     $nlIdx = $mainText.IndexOf("`n")
     $newMain = $mainText.Substring(0, $nlIdx + 1) + $autoBlock + "`n" + $mainText.Substring($nlIdx + 1)
@@ -136,14 +164,19 @@ end
 
     # 4. zipalign & sign
     $alignedApk = Join-Path $work "aligned.apk"
-    & $zipalign -f -p 4 $unsignedApk $alignedApk
+    & $zipalign -f -P 16 4 $unsignedApk $alignedApk
+    if ($LASTEXITCODE -ne 0) { throw "zipalign failed" }
 
     if (-not (Test-Path $KeystorePath)) {
         cmd /c "keytool -genkeypair -keystore `"$KeystorePath`" -storepass $KeystorePass -keypass $KeystorePass -alias balatro -keyalg RSA -keysize 2048 -validity 10000 -dname `"CN=Balatro,OU=Coop,O=Local,L=CN,ST=CN,C=CN`" >nul 2>&1"
     }
     & $apksigner sign --ks $KeystorePath --ks-pass "pass:$KeystorePass" --key-pass "pass:$KeystorePass" --out $OutApk $alignedApk
+    if ($LASTEXITCODE -ne 0) { throw "APK signing failed" }
     & $apksigner verify $OutApk
+    if ($LASTEXITCODE -ne 0) { throw "APK signature verification failed" }
     Write-Host "Build succeeded: $OutApk"
 } finally {
+    if ($gameZip) { $gameZip.Dispose() }
+    if ($apkZip) { $apkZip.Dispose() }
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
