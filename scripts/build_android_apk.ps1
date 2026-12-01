@@ -1,0 +1,149 @@
+﻿<#
+.SYNOPSIS
+    Build a zero-root all-in-one Android APK for Balatro + Lovely 0.10.0 + Steamodded + BalatroCoop.
+.DESCRIPTION
+    Requires your own legally purchased PC copy of Balatro (1.0.1o-FULL),
+    a lovely-mobile-maker base.apk (LÖVE 11.5 + Lovely 0.10.0),
+    Steamodded (smods >= 26.829.0), and Android SDK build-tools (zipalign + apksigner).
+.EXAMPLE
+    .\scripts\build_android_apk.ps1 `
+        -BaseApk ".\base.apk" `
+        -BalatroDir "C:\Program Files (x86)\Steam\steamapps\common\Balatro" `
+        -SmodsDir ".\smods" `
+        -OutApk ".\Balatro-Lovely-Android.apk"
+#>
+param(
+    [Parameter(Mandatory = $true)][string]$BaseApk,
+    [Parameter(Mandatory = $true)][string]$BalatroDir,
+    [Parameter(Mandatory = $true)][string]$SmodsDir,
+    [string]$CoopDir = (Join-Path $PSScriptRoot "..\Mods\BalatroCoop"),
+    [string]$OutApk = (Join-Path (Get-Location) "Balatro-Lovely-Android.apk"),
+    [string]$AndroidBuildTools = "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0",
+    [string]$KeystorePath = (Join-Path $env:TEMP "balatro_local_debug.keystore"),
+    [string]$KeystorePass = "balatro123"
+)
+
+$ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+$zipalign = Join-Path $AndroidBuildTools "zipalign.exe"
+$apksigner = Join-Path $AndroidBuildTools "apksigner.bat"
+if (-not (Test-Path $zipalign) -or -not (Test-Path $apksigner)) {
+    throw "Android SDK build-tools not found at $AndroidBuildTools. Pass -AndroidBuildTools."
+}
+
+$work = Join-Path $env:TEMP ("balatro_apk_build_" + [Guid]::NewGuid().ToString("N").Substring(0, 8))
+New-Item -ItemType Directory -Path $work -Force | Out-Null
+
+try {
+    # 1. Pack smods + BalatroCoop into BalatroCoop_Android_Mods.zip (POSIX '/' paths)
+    $modsZip = Join-Path $work "BalatroCoop_Android_Mods.zip"
+    $mz = [System.IO.Compression.ZipFile]::Open($modsZip, [System.IO.Compression.ZipArchiveMode]::Create)
+    foreach ($pair in @(@{ Root = (Resolve-Path $SmodsDir).Path; Prefix = "smods" }, @{ Root = (Resolve-Path $CoopDir).Path; Prefix = "BalatroCoop" })) {
+        Get-ChildItem -LiteralPath $pair.Root -Recurse -File | ForEach-Object {
+            $rel = $pair.Prefix + "/" + $_.FullName.Substring($pair.Root.Length + 1).Replace('\', '/')
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($mz, $_.FullName, $rel, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        }
+    }
+    $mz.Dispose()
+
+    # 2. Extract game assets from Balatro.exe (or game.love)
+    $gameArchive = Join-Path $BalatroDir "Balatro.exe"
+    if (-not (Test-Path $gameArchive)) { $gameArchive = Join-Path $BalatroDir "game.love" }
+    if (-not (Test-Path $gameArchive)) { throw "Balatro.exe or game.love not found in $BalatroDir" }
+
+    $unsignedApk = Join-Path $work "unsigned.apk"
+    Copy-Item -LiteralPath $BaseApk -Destination $unsignedApk -Force
+
+    $apkZip = [System.IO.Compression.ZipFile]::Open($unsignedApk, [System.IO.Compression.ZipArchiveMode]::Update)
+    # Remove old signatures
+    @($apkZip.Entries | Where-Object { $_.FullName -match '^META-INF/.*\.(SF|RSA|DSA)$|^META-INF/MANIFEST\.MF$' }) | ForEach-Object { $_.Delete() }
+
+    # Copy game files into assets/
+    $gameZip = [System.IO.Compression.ZipFile]::OpenRead($gameArchive)
+    foreach ($entry in $gameZip.Entries) {
+        if ($entry.FullName.EndsWith("/")) { continue }
+        $targetName = "assets/" + $entry.FullName.Replace('\', '/')
+        $existing = $apkZip.GetEntry($targetName)
+        if ($existing) { $existing.Delete() }
+        $newEntry = $apkZip.CreateEntry($targetName, [System.IO.Compression.CompressionLevel]::Optimal)
+        $srcStream = $entry.Open()
+        $dstStream = $newEntry.Open()
+        $srcStream.CopyTo($dstStream)
+        $dstStream.Dispose()
+        $srcStream.Dispose()
+    }
+    $gameZip.Dispose()
+
+    # 3. Patch assets/main.lua to auto-extract bundled Mods on first Android launch
+    $mainEntry = $apkZip.GetEntry("assets/main.lua")
+    $reader = New-Object System.IO.StreamReader($mainEntry.Open(), [System.Text.Encoding]::UTF8)
+    $mainText = $reader.ReadToEnd()
+    $reader.Dispose()
+
+    $autoBlock = @'
+-- BEGIN_BALATRO_AUTO_MODS
+do
+    local ok, err = pcall(function()
+        if love and love.system and love.system.getOS() == "Android" then
+            local marker = "Mods/.bundled_bcoop_0.2.2_v3"
+            if not love.filesystem.getInfo(marker) or not love.filesystem.getInfo("Mods/BalatroCoop/main.lua") or not love.filesystem.getInfo("Mods/smods/version.lua") then
+                local zip_data = love.filesystem.read("BalatroCoop_Android_Mods.zip")
+                if zip_data then
+                    love.filesystem.write("__bundled_mods.zip", zip_data)
+                    if love.filesystem.mount("__bundled_mods.zip", "__bundled_mods__") then
+                        local function copy_tree(src, dst)
+                            love.filesystem.createDirectory(dst)
+                            for _, item in ipairs(love.filesystem.getDirectoryItems(src)) do
+                                local sp = src .. "/" .. item
+                                local dp = dst .. "/" .. item
+                                local info = love.filesystem.getInfo(sp)
+                                if info and info.type == "directory" then
+                                    copy_tree(sp, dp)
+                                elseif info then
+                                    local content = love.filesystem.read(sp)
+                                    if content then love.filesystem.write(dp, content) end
+                                end
+                            end
+                        end
+                        copy_tree("__bundled_mods__", "Mods")
+                        love.filesystem.unmount("__bundled_mods.zip")
+                    end
+                    love.filesystem.remove("__bundled_mods.zip")
+                    love.filesystem.write(marker, "0.2.2")
+                    os.exit(0)
+                end
+            end
+        end
+    end)
+    if not ok then print("[BalatroAutoMods] " .. tostring(err)) end
+end
+-- END_BALATRO_AUTO_MODS
+'@ -replace "`r`n", "`n"
+
+    $nlIdx = $mainText.IndexOf("`n")
+    $newMain = $mainText.Substring(0, $nlIdx + 1) + $autoBlock + "`n" + $mainText.Substring($nlIdx + 1)
+    $mainEntry.Delete()
+    $newMainEntry = $apkZip.CreateEntry("assets/main.lua", [System.IO.Compression.CompressionLevel]::Optimal)
+    $writer = New-Object System.IO.StreamWriter($newMainEntry.Open(), (New-Object System.Text.UTF8Encoding($false)))
+    $writer.Write($newMain)
+    $writer.Dispose()
+
+    # Bundle BalatroCoop_Android_Mods.zip inside assets/
+    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($apkZip, $modsZip, "assets/BalatroCoop_Android_Mods.zip", [System.IO.Compression.CompressionLevel]::NoCompression) | Out-Null
+    $apkZip.Dispose()
+
+    # 4. zipalign & sign
+    $alignedApk = Join-Path $work "aligned.apk"
+    & $zipalign -f -p 4 $unsignedApk $alignedApk
+
+    if (-not (Test-Path $KeystorePath)) {
+        cmd /c "keytool -genkeypair -keystore `"$KeystorePath`" -storepass $KeystorePass -keypass $KeystorePass -alias balatro -keyalg RSA -keysize 2048 -validity 10000 -dname `"CN=Balatro,OU=Coop,O=Local,L=CN,ST=CN,C=CN`" >nul 2>&1"
+    }
+    & $apksigner sign --ks $KeystorePath --ks-pass "pass:$KeystorePass" --key-pass "pass:$KeystorePass" --out $OutApk $alignedApk
+    & $apksigner verify $OutApk
+    Write-Host "Build succeeded: $OutApk"
+} finally {
+    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+}

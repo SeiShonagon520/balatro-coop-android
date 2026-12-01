@@ -1,0 +1,141 @@
+[manifest]
+version = "1.0.0"
+dump_lua = true
+priority = 0
+
+
+[[patches]]
+[patches.pattern]
+target = "functions/state_events.lua"
+pattern = "G.GAME.hands[text].played_this_round = G.GAME.hands[text].played_this_round + 1"
+position = "after"
+payload = '''
+if BalatroCoop and BalatroCoop.state.room.lobby_launched and BalatroCoop.state.room.tcp and BalatroCoop.state.game.active_round_id then
+local coop_hand_type = text
+if BalatroCoop and BalatroCoop.state.game.active_round_id then
+    BalatroCoop.state.game.waiting_for_hand = true
+end
+
+G.E_MANAGER:add_event(Event({
+    trigger = "after",
+    delay = 0.8,
+
+    func = function()
+
+        local coop_hand_score =
+            SMODS.last_hand_score
+
+        local full_hand =
+            SMODS.last_hand
+            and SMODS.last_hand.full_hand
+            or {}
+
+        local scoring_hand =
+            SMODS.last_hand
+            and SMODS.last_hand.scoring_hand
+            or {}
+
+        -- Mark which card objects are scoring cards
+        local scoring_lookup = {}
+
+        for _, card in ipairs(scoring_hand) do
+            scoring_lookup[card] = true
+        end
+
+        local coop_cards = {}
+
+        for _, card in ipairs(full_hand) do
+
+            if card and card.base then
+
+                local is_scoring =
+                    scoring_lookup[card]
+                    and "1"
+                    or "0"
+
+                local is_debuffed =
+                    card.debuff
+                    and "1"
+                    or "0"
+
+                local center_key = "c_base"
+
+                if card.config
+                    and card.config.center
+                    and card.config.center.key
+                then
+                    center_key =
+                        tostring(card.config.center.key)
+                end
+
+                table.insert(
+                    coop_cards,
+                    tostring(card.base.value)
+                    .. "~"
+                    .. tostring(card.base.suit)
+                    .. "~"
+                    .. is_scoring
+                    .. "~"
+                    .. is_debuffed
+                    .. "~"
+                    .. center_key
+                )
+
+            end
+
+        end
+
+        local coop_cards_string =
+            table.concat(coop_cards, ",")
+
+        print(
+            "[BalatroCoop] Hand type: "
+            .. tostring(coop_hand_type)
+        )
+
+        print(
+            "[BalatroCoop] Hand score: "
+            .. tostring(coop_hand_score)
+        )
+
+        print(
+            "[BalatroCoop] Cards: "
+            .. tostring(coop_cards_string)
+        )
+
+        if BalatroCoop
+            and BalatroCoop.send_hand_played
+            and coop_hand_score
+        then
+
+            BalatroCoop.send_hand_played(
+                coop_hand_type,
+                coop_hand_score,
+                coop_cards_string
+            )
+
+        end
+
+        return true
+    end
+}))
+end
+'''
+match_indent = true
+
+
+[[patches]]
+[patches.pattern]
+target = "game.lua"
+pattern = "timer_checkpoint('rest', 'draw')"
+position = "before"
+payload = '''
+if BalatroCoop
+    and BalatroCoop.draw_remote_card_sprites
+then
+    BalatroCoop.draw_remote_card_sprites()
+end
+'''
+match_indent = true
+
+

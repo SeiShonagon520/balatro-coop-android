@@ -1,0 +1,13 @@
+# Exclude copyrighted game files, compiled APKs, and signing keys
+*.apk
+*.exe
+*.love
+*.jkr
+*.keystore
+*.jks
+build/
+dist/
+out/
+tmp/
+.DS_Store
+Thumbs.db
