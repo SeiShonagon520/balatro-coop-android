@@ -42,9 +42,9 @@
 | 🤝 **Cross-Platform Co-op (Phone ↔ Phone / PC)** | Full `BCOOP_2` protocol parity: shared grand market, independent funds, shared vouchers, and combined blind scoring over Wi-Fi, mobile hotspot, Tailscale, or ZeroTier |
 | ⌨️ **Built-in 3×4 Touch Keypad** | Solves the missing soft keyboard issue in PC Balatro on Android touchscreens with thumb-friendly `0–9`, `.`, `:`, `Paste`, `Del`, `Clear`, and direct `Join room` controls |
 | 🔄 **Silent Background Auto-Reconnect** | Heartbeat (`COOP_PING/PONG`) + `love.focus` resume detection; automatically retries every 2s (up to 30s) with a non-blocking top status pill before falling back to manual reconnect |
-| 💾 **Co-op Save & Resume** | Auto-saves co-op state alongside Balatro's native `save.jkr` on blind start/win, plus manual **Save co-op** in-run and **Resume saved room** from the main lobby |
+| 💾 **Co-op Save & Resume** | Shared checkpoints are saved at blind selection and settlement, separately from the solo save. Both players need a matching checkpoint to resume. Legacy v5 files can be loaded after both players confirm their saves |
 | 🎲 **Custom Shared Seed** | Host can enter or paste a custom alphanumeric seed in the lobby (synced via `LOBBY_SEED`), or leave blank for a random seed |
-| 🏆 **Co-op Stats & MVP Summary** | Tracks both players' total score, contribution %, best hand & score, hands played, and round MVPs; pops up automatically on victory/game-over and is accessible anytime from the Pause menu |
+| 🏆 **Co-op Stats & MVP Summary** | The result screen opens both players' stats. The co-op lobby lists finished runs, and the pause menu shows the live scoreboard |
 | 🌐 **Adaptive Bilingual UI (EN / ZH)** | Automatically switches between English and Simplified/Traditional Chinese based on Balatro's in-game language setting |
 | 🛠️ **Early-Ready Race Fix** | Caches early `READY\|BLIND` clicks before host `BLIND_FOCUS` arrives and preserves `shopready` on `MARKET_OPEN` so ready clicks are never silently dropped |
 
@@ -113,6 +113,8 @@
 ## 🎮 How to Play Co-op
 
 > [!TIP]
+> Update Android, PC, and the dedicated server together to BCOOP_3. Start the server with `python scripts/balatro_coop_server.py`. Both random and custom-seed co-op count toward native stats and collection progress.
+
 > For **Android ↔ PC** co-op, install the same [`Mods/BalatroCoop`](Mods/BalatroCoop) folder on your PC so both sides share reconnect, save/resume, custom seed, and MVP stats support.
 
 1. Connect both devices to the same Wi-Fi, mobile hotspot, or **Tailscale / ZeroTier** virtual LAN.
@@ -127,7 +129,7 @@
 | File | Purpose |
 | :--- | :--- |
 | [`Mods/BalatroCoop/src/i18n.lua`](Mods/BalatroCoop/src/i18n.lua) | Adaptive English / Chinese localization layer |
-| [`Mods/BalatroCoop/src/coop_save.lua`](Mods/BalatroCoop/src/coop_save.lua) | Co-op session persistence, native `save.jkr` sync & rejoin state restore |
+| [`Mods/BalatroCoop/src/coop_save.lua`](Mods/BalatroCoop/src/coop_save.lua) | Profile-scoped co-op checkpoints, result history, and matching saves for resume |
 | [`Mods/BalatroCoop/src/stats.lua`](Mods/BalatroCoop/src/stats.lua) | Authoritative co-op stats sync & MVP / contribution panel |
 | [`Mods/BalatroCoop/src/lan.lua`](Mods/BalatroCoop/src/lan.lua) | Windows IP Helper + Android LuaSocket UDP multi-subnet IP probing |
 | [`Mods/BalatroCoop/src/lobby.lua`](Mods/BalatroCoop/src/lobby.lua) | Lobby UI, 3×4 touch keypad, shared seed input & reconnect/resume flows |

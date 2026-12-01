@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 — Co-op progress and recovery
+
+- Count random and custom-seed co-op toward native profile stats and collection progress.
+- Save matched, profile-scoped co-op checkpoints and a per-run history. Compatible v5 saves require manual confirmation.
+- Count round MVPs after all hands settle. Keep the original win and loss controls available from the result screen.
+- Preserve player slots on dedicated-server reconnect and close rooms cleanly after a run or an interrupted shop commit.
+- Update both clients and dedicated servers to BCOOP_3.
+
 ## 0.2.2 — remote address input, 2026-10-13
 
 - Accept LAN/public IPv4 addresses with an optional TCP port for externally configured tunnels. Default connections still use 22122; hosting still binds 0.0.0.0:22122.

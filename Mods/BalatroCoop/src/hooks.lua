@@ -17,6 +17,7 @@ return function(C)
             if not args.savetext then
                 args.stake = C.state.room.lobby_launch.stake
                 args.seed = C.state.room.lobby_launch.seed
+                args.balatro_coop_run = C.state.room.lobby_launch.run_id
                 self.GAME.viewed_back = Back(G.P_CENTERS[C.state.room.lobby_launch.deck])
             end
             C.state.room.lobby_launch.resumed = nil
@@ -56,7 +57,7 @@ return function(C)
             C.send_message("READY_SYNC")
         end
         local result = native_update(self, dt)
-        if C.state.room.lobby_launched and C.state.room.tcp then
+        if C.state.room.lobby_launched and C.state.room.tcp and not C.state.room.session_ended then
             C.cleanup_playing_ui()
             C.update_run_sync()
             C.refresh_ready_context()
@@ -75,25 +76,7 @@ return function(C)
         S.install()
         S.update()
         N.update()
-        if
-            C.state.room.lobby_launched
-            and G
-            and G.STAGES
-            and G.STAGE == G.STAGES.RUN
-            and not C.state.ui.stats_shown_for_run
-        then
-            if G.STATE == G.STATES.GAME_OVER then
-                C.state.ui.stats_shown_for_run = true
-                if C.show_coop_stats then
-                    C.show_coop_stats("LOSS")
-                end
-            elseif G.GAME and G.GAME.won and G.STATE == G.STATES.ROUND_EVAL then
-                C.state.ui.stats_shown_for_run = true
-                if C.show_coop_stats then
-                    C.show_coop_stats("WIN")
-                end
-            end
-        end
+        C.update_coop_checkpoint()
         return result
     end
 
@@ -102,7 +85,6 @@ return function(C)
     function Game:update_hand_played(dt)
         if
             not C.state.room.lobby_launched
-            or not C.state.room.tcp
             or not C.state.game.active_round_id
             or C.state.game.shared_blind_target <= 0
         then
@@ -302,6 +284,8 @@ return function(C)
         end
     end
 
+    C.install_save_hooks()
+    C.install_result_hooks()
     C.install_lobby()
     S.install()
 end

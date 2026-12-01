@@ -139,3 +139,14 @@ end
 match_indent = true
 
 
+
+[[patches]]
+[patches.pattern]
+target = "game.lua"
+pattern = "if args.seed then self.GAME.seeded = true end"
+position = "at"
+payload = '''
+self.GAME.balatro_coop_run = args.balatro_coop_run
+if args.seed and not args.balatro_coop_run then self.GAME.seeded = true end
+'''
+match_indent = true

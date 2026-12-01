@@ -244,7 +244,8 @@ return function(C)
                 if G.GAME.chips_text ~= text then
                     G.GAME.chips_text = text
                     e.config.scale = math.min(0.8, scale_number(value or 0, popup and 0.95 or 1.1))
-                    if e.juice_up then
+                    -- UIBox calls this while laying out a freshly loaded HUD.
+                    if e.VT and e.juice_up then
                         e:juice_up(0.15, 0.1)
                     end
                 end
@@ -257,11 +258,11 @@ return function(C)
             if funcs[name] and funcs[name] ~= C.hooks.round_input_wrappers[name] then
                 local original = funcs[name]
                 local wrapper = function(...)
-                    if not C.state.room.lobby_launched or not C.state.room.tcp then
+                    if not C.state.room.lobby_launched then
                         return original(...)
                     end
                     if
-                        C.state.room.peer_disconnected
+                        not C.state.room.tcp or C.state.room.session_ended or C.state.room.peer_disconnected
                         or (C.state.game.active_round_id and C.state.game.pending_shared_win)
                     then
                         return

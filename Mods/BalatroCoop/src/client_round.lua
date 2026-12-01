@@ -148,8 +148,8 @@ return function(C)
             return
         end
 
-        local result_player, result_score, result_target, result_round =
-            message:match("^HAND_RESULT|([^|]+)|([^|]+)|([^|]+)|([^|]+)$")
+        local result_player, result_score, result_target, result_round, attempt =
+            message:match("^HAND_RESULT|([^|]+)|([^|]+)|([^|]+)|([^|]+)|(%d+)$")
         if result_player then
             if tonumber(result_round) == C.state.game.active_round_id then
                 C.state.game.shared_blind_score = tonumber(result_score) or 0
@@ -160,7 +160,9 @@ return function(C)
                 then
                     C.state.game.pending_shared_win = true
                 end
-                if tonumber(result_player) == C.state.room.player_id then
+                local pending = C.state.game.pending_hand
+                if tonumber(result_player) == C.state.room.player_id and pending and pending.sequence == tonumber(attempt) then
+                    C.state.game.pending_hand = nil
                     C.state.game.waiting_for_hand = false
                 end
             end
@@ -175,7 +177,6 @@ return function(C)
                 C.state.game.pending_shared_win = true
                 -- An in-flight local hand still needs its own HAND_RESULT ack.
                 C.log.debug("[BalatroCoop] Shared blind won")
-                if C.save_coop_session then C.save_coop_session(true) end
             end
             return
         end
@@ -370,6 +371,8 @@ return function(C)
         local blind_key, target, round_id = message:match("^START_BLIND|([^|]+)|([^|]+)|([^|]+)$")
         if blind_key then
             C.state.game.active_round_id = tonumber(round_id)
+            C.state.game.hand_sequence = 0
+            C.state.game.pending_hand = nil
             C.state.game.shared_blind = blind_key
             C.state.game.shared_blind_score = 0
             C.state.game.shared_blind_target = tonumber(target) or 0
@@ -392,7 +395,6 @@ return function(C)
             C.state.game.pending_shop_ready_state = nil
             C.state.game.committed_shop_round = nil
             C.log.debug("[BalatroCoop] Starting shared blind " .. blind_key .. " (round " .. round_id .. ")")
-            if C.save_coop_session then C.save_coop_session(true) end
             return
         end
 
@@ -404,7 +406,13 @@ return function(C)
 
         if message_type == "WELCOME" then
             C.state.room.player_id = tonumber(value)
-            C.send_message("COOP_HELLO|" .. C.PROTOCOL_VERSION .. "|" .. C.MOD_VERSION)
+            local room = C.state.room
+            local launch = room.lobby_launch
+            C.send_message(table.concat({
+                "COOP_HELLO", C.PROTOCOL_VERSION, C.MOD_VERSION,
+                C.checkpoint_list(launch and launch.player_id or room.player_id),
+                launch and launch.run_id or "", launch and launch.player_id or "", room.reconnect_key or "",
+            }, "|"))
             C.state.ui.refresh_lobby = true
 
             C.log.debug("[BalatroCoop] I am Player " .. tostring(C.state.room.player_id))

@@ -6,6 +6,7 @@ return function(C)
         VERSION_MISMATCH = "Mod version mismatch: both players must install the same release.",
         HOST_UNREACHABLE = "Host unreachable: ask the Host to create a room and check the IP, port and tunnel.",
         ROOM_FULL = "Room full or already playing: ask the Host to create a fresh room.",
+        CHECKPOINT_MISMATCH = "No matching co-op checkpoint on this device.",
         NETWORK_ERROR = "Network/dependency error: open Environment check for help.",
         DISCONNECTED = "Connection lost: leave the room and create a new room.",
     }
@@ -59,6 +60,7 @@ return function(C)
         if ar and ar.active then
             return true
         end
+        G.SETTINGS.paused = true
         room.auto_reconnect = {
             active = true,
             attempts = 0,
@@ -161,9 +163,10 @@ return function(C)
             return
         end
 
+        local game = C.state.game
         local hands_left = G.GAME.current_round.hands_left
-        C.send_message(
-            "HAND_PLAYED|"
+        game.hand_sequence = (game.hand_sequence or 0) + 1
+        local message = "HAND_PLAYED|"
                 .. tostring(hand_type)
                 .. "|"
                 .. tostring(score)
@@ -172,8 +175,10 @@ return function(C)
                 .. "|"
                 .. tostring(C.state.game.active_round_id)
                 .. "|"
-                .. tostring(hands_left)
-        )
+                .. tostring(hands_left) .. "|" .. game.hand_sequence
+        game.waiting_for_hand = true
+        game.pending_hand = { message = message, round = game.active_round_id, sequence = game.hand_sequence }
+        C.send_message(message)
     end
 
     function C.poll_network()
