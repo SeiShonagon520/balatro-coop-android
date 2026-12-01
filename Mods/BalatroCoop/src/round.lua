@@ -244,7 +244,8 @@ return function(C)
                 if G.GAME.chips_text ~= text then
                     G.GAME.chips_text = text
                     e.config.scale = math.min(0.8, scale_number(value or 0, popup and 0.95 or 1.1))
-                    if e.juice_up then
+                    -- UIBox calls this while laying out a freshly loaded HUD.
+                    if e.VT and e.juice_up then
                         e:juice_up(0.15, 0.1)
                     end
                 end
