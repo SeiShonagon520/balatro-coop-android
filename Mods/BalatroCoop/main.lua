@@ -3,6 +3,8 @@ local C = {}
 BalatroCoop = C
 local modules = {
     "bootstrap",
+    "i18n",
+    "coop_save",
     "release_config",
     "runtime",
     "lan",
