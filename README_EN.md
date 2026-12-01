@@ -81,18 +81,19 @@
 
 ```mermaid
 flowchart LR
-    subgraph Android["Android Device (LÖVE 11.5 + Lovely 0.10.0)"]
-        A1["First Launch main.lua"] -->|"Auto-extracts bundled Mods"| A2["Internal Storage ASET/Mods/"]
+    subgraph Android["Android Device · LOVE 11.5 + Lovely 0.10.0"]
+        A1["First Launch main.lua"] -->|"Auto-extracts Mods"| A2["Internal Storage ASET/Mods"]
         A2 --> A3["Steamodded 26.829.0 + BalatroCoop 0.2.2"]
-        A3 --> A4["Localized Lobby / Touch Keypad / MVP Stats / Save"]
+        A3 --> A4["Bilingual Lobby / Touch Keypad / MVP Stats / Save"]
     end
     subgraph Net["TCP 22122 · BCOOP_2 Protocol"]
-        N1["Heartbeat COOP_PING/PONG\nSilent Auto-Reconnect REJOIN_STATE\nShared Seed LOBBY_SEED & Stats STATS_SYNC"]
+        N1["Heartbeat COOP_PING & PONG<br/>Silent Auto-Reconnect REJOIN_STATE<br/>Shared Seed LOBBY_SEED & Stats STATS_SYNC"]
     end
-    subgraph Peer["Partner Device (Android or Windows PC)"]
+    subgraph Peer["Partner Device · Android or Windows PC"]
         P1["Balatro 1.0.1o-FULL + Matching BalatroCoop"]
     end
-    A4 <--> Net <--> P1
+    A4 <--> N1
+    N1 <--> P1
 ```
 
 ---

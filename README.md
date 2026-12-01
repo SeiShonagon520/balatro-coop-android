@@ -81,18 +81,19 @@
 
 ```mermaid
 flowchart LR
-    subgraph Android["Android 手机 (LÖVE 11.5 + Lovely 0.10.0)"]
-        A1["首次启动 main.lua"] -->|"自动解压内置 Mods"| A2["内部存储 ASET/Mods/"]
+    subgraph Android["Android 手机 · LOVE 11.5 + Lovely 0.10.0"]
+        A1["首次启动 main.lua"] -->|"自动解压内置 Mods"| A2["内部存储 ASET/Mods"]
         A2 --> A3["Steamodded 26.829.0 + BalatroCoop 0.2.2"]
         A3 --> A4["中文大厅 / 触屏小键盘 / 战绩榜 / 联机存档"]
     end
     subgraph Net["TCP 22122 · BCOOP_2 协议"]
-        N1["心跳保活 COOP_PING/PONG\n断线静默自动重连 REJOIN_STATE\n共享种子 LOBBY_SEED & 战绩 STATS_SYNC"]
+        N1["心跳保活 COOP_PING & PONG<br/>静默自动重连 REJOIN_STATE<br/>共享种子 LOBBY_SEED & 战绩 STATS_SYNC"]
     end
-    subgraph Peer["队友设备 (另一台 Android 或 Windows PC)"]
+    subgraph Peer["队友设备 · Android 或 Windows PC"]
         P1["Balatro 1.0.1o-FULL + 同版本 BalatroCoop"]
     end
-    A4 <--> Net <--> P1
+    A4 <--> N1
+    N1 <--> P1
 ```
 
 ---
