@@ -9,6 +9,18 @@ return function(C)
         ["CO-OP / LAN"] = "双人联机",
         ["CO-OP ROOM"] = "联机房间",
         ["VIEW PARTNER"] = "查看队友",
+        ["CO-OP STATS"] = "战绩榜",
+        ["CO-OP STATS / MVP"] = "双人战绩榜 · MVP",
+
+        -- Shared seed
+        ["Shared Seed"] = "共享种子",
+        ["Random Seed"] = "随机种子",
+        ["Paste Seed"] = "粘贴种子",
+        ["Clear Seed"] = "随机",
+        ["Seed (optional)"] = "自定义种子（留空随机）",
+        ["Clipboard has no valid seed."] = "剪贴板中没有有效的种子字符。",
+        ["Reconnected automatically!"] = "已自动重连回房间！",
+        ["Auto-reconnect timed out. Tap Reconnect to try again."] = "自动重连超时，请点击「重连房间」重试。",
 
         -- Lobby headers & labels
         ["BALATRO CO-OP / LAN"] = "小丑牌 · 双人合作联机",

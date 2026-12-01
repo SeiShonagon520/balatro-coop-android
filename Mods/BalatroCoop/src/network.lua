@@ -40,8 +40,79 @@ return function(C)
         room.tcp = tcp
         room.outgoing = ""
         room.recv_partial = ""
-        room.handshake_deadline = love.timer.getTime() + 8
+        local t = love.timer.getTime()
+        room.last_rx_time = t
+        room.last_ping_time = t
+        room.handshake_deadline = t + 8
         room.lobby.status = C.tr and C.tr("Connected. Checking versions...") or "Connected. Checking versions..."
+    end
+    function C.start_auto_reconnect()
+        local room = C.state.room
+        if not room.lobby_launched or room.room_server then
+            return false
+        end
+        local ip = room.lobby and room.lobby.ip
+        if not ip or #ip == 0 then
+            return false
+        end
+        local ar = room.auto_reconnect
+        if ar and ar.active then
+            return true
+        end
+        room.auto_reconnect = {
+            active = true,
+            attempts = 0,
+            max_attempts = 15,
+            next_try = love.timer.getTime() + 0.5,
+        }
+        return true
+    end
+    function C.stop_auto_reconnect(succeeded)
+        local room = C.state.room
+        if succeeded and room.auto_reconnect and room.auto_reconnect.active then
+            room.reconnect_toast = {
+                text = C.tr and C.tr("Reconnected automatically!") or "Reconnected automatically!",
+                until_time = love.timer.getTime() + 3.0,
+            }
+        end
+        room.auto_reconnect = nil
+    end
+    function C.draw_reconnect_banner()
+        local room = C.state.room
+        local now = love.timer.getTime()
+        local text, bg_r, bg_g, bg_b
+        if room.auto_reconnect and room.auto_reconnect.active then
+            local ar = room.auto_reconnect
+            local zh = C.is_zh and C.is_zh()
+            text = zh
+                and ("正在自动重连房主 (" .. tostring(ar.attempts) .. "/" .. tostring(ar.max_attempts) .. ")…")
+                or ("Auto-reconnecting to Host (" .. tostring(ar.attempts) .. "/" .. tostring(ar.max_attempts) .. ")...")
+            bg_r, bg_g, bg_b = 0.85, 0.45, 0.10
+        elseif room.reconnect_toast and now < room.reconnect_toast.until_time then
+            text = room.reconnect_toast.text
+            bg_r, bg_g, bg_b = 0.15, 0.65, 0.30
+        else
+            return
+        end
+        local lg = love.graphics
+        local w = lg.getWidth()
+        lg.push("all")
+        lg.origin()
+        lg.setShader()
+        lg.setScissor()
+        local font = lg.getFont()
+        local tw = font and font:getWidth(text) or (#text * 10)
+        local th = font and font:getHeight() or 18
+        local bw = math.max(260, tw + 36)
+        local bh = th + 18
+        local bx = math.floor((w - bw) * 0.5)
+        local by = 14
+        lg.setColor(bg_r, bg_g, bg_b, 0.92)
+        lg.rectangle("fill", bx, by, bw, bh, 8, 8)
+        lg.setColor(1, 1, 1, 0.95)
+        lg.rectangle("line", bx, by, bw, bh, 8, 8)
+        lg.printf(text, bx, by + 9, bw, "center")
+        lg.pop()
     end
     function C.update_connect()
         local room = C.state.room
@@ -114,6 +185,7 @@ return function(C)
                 local complete = C.state.room.recv_partial .. line
 
                 C.state.room.recv_partial = ""
+                C.state.room.last_rx_time = love.timer.getTime()
 
                 C.handle_message(complete)
                 if not C.state.room.tcp then break end
@@ -135,6 +207,10 @@ return function(C)
 
                 C.disconnect_transport()
                 C.state.room.peer_disconnected = true
+                if C.state.room.lobby_launched and C.start_auto_reconnect() then
+                    -- Silent background auto-reconnect for client mid-run
+                    break
+                end
                 if not C.state.room.connection_error then
                     C.connection_error("DISCONNECTED", err)
                 end
@@ -160,6 +236,43 @@ return function(C)
     function C.update_lobby_network()
         C.install_lobby()
         C.update_connect()
+        local room = C.state.room
+        local now = love.timer.getTime()
+        -- Heartbeat to detect silent half-open TCP drop after Android backgrounding
+        if room.tcp and room.server_protocol == C.PROTOCOL_VERSION and not room.room_server then
+            if now - (room.last_ping_time or 0) >= 5 then
+                room.last_ping_time = now
+                C.send_message("COOP_PING|" .. tostring(math.floor(now)))
+            end
+            if room.last_rx_time and now - room.last_rx_time > 14 then
+                C.disconnect_transport()
+                room.peer_disconnected = true
+                if room.lobby_launched and C.start_auto_reconnect() then
+                    -- Handled silently by auto-reconnect loop below
+                else
+                    C.connection_error("DISCONNECTED", "Heartbeat timeout")
+                end
+            end
+        end
+        -- Silent background auto-reconnect loop (every 2s, up to 15 attempts / 30s)
+        local ar = room.auto_reconnect
+        if ar and ar.active and not room.tcp and not room.connecting then
+            if now >= (ar.next_try or 0) then
+                if ar.attempts >= ar.max_attempts then
+                    room.auto_reconnect = nil
+                    room.lobby.status = C.tr and C.tr("Auto-reconnect timed out. Tap Reconnect to try again.")
+                        or "Auto-reconnect timed out. Tap Reconnect to try again."
+                    if room.lobby_launched then
+                        G.SETTINGS.paused = true
+                        C.show_lobby()
+                    end
+                else
+                    ar.attempts = ar.attempts + 1
+                    ar.next_try = now + 2.0
+                    C.connect_room(room.lobby.ip, true)
+                end
+            end
+        end
         C.flush_outgoing()
         if C.state.room.room_server then
             C.state.room.room_server:tick()

@@ -81,6 +81,7 @@ return function(C)
             focus = srv and srv.focus or "",
             run_setup = srv and srv.run_setup or "",
             blind_setup = srv and srv.blind_setup or "",
+            stats = srv and srv.stats or C.state.stats,
         }
         local body = "return " .. serialize_value(data)
         local ok = pcall(love.filesystem.write, SAVE_FILE, body)
@@ -194,6 +195,7 @@ return function(C)
         C.state.room.peer_disconnected = false
         C.state.room.connection_error = nil
         C.state.ui.lobby_open = false
+        if C.stop_auto_reconnect then C.stop_auto_reconnect(true) end
 
         local in_run = G and G.STAGES and G.STAGE == G.STAGES.RUN
         if in_run and not force_load_save then

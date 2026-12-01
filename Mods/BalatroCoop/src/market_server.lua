@@ -101,7 +101,7 @@ return function(C)
                     tags = tags,
                 }
                 self.shopcommit = nil
-                self.shopready = {}
+                self.shopready = self.shopready or {}
                 self:market_snapshot()
                 return
             end

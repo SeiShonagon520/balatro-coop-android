@@ -75,6 +75,25 @@ return function(C)
         S.install()
         S.update()
         N.update()
+        if
+            C.state.room.lobby_launched
+            and G
+            and G.STAGES
+            and G.STAGE == G.STAGES.RUN
+            and not C.state.ui.stats_shown_for_run
+        then
+            if G.STATE == G.STATES.GAME_OVER then
+                C.state.ui.stats_shown_for_run = true
+                if C.show_coop_stats then
+                    C.show_coop_stats("LOSS")
+                end
+            elseif G.GAME and G.GAME.won and G.STATE == G.STATES.ROUND_EVAL then
+                C.state.ui.stats_shown_for_run = true
+                if C.show_coop_stats then
+                    C.show_coop_stats("WIN")
+                end
+            end
+        end
         return result
     end
 
@@ -184,6 +203,9 @@ return function(C)
         elseif N.cursor_mode() == "BLIND" then
             N.draw_cursor("BLIND", false)
         end
+        if C.draw_reconnect_banner then
+            C.draw_reconnect_banner()
+        end
     end
     function S.install()
         N.install()
@@ -260,6 +282,21 @@ return function(C)
                         return
                     end
                     return wheel(x, y, ...)
+                end
+            end
+            local orig_focus = love.focus
+            love.focus = function(focused)
+                if focused then
+                    local room = C.state.room
+                    if room.auto_reconnect and room.auto_reconnect.active then
+                        room.auto_reconnect.next_try = 0
+                    elseif room.tcp and not room.room_server then
+                        room.last_ping_time = 0
+                        C.send_message("COOP_PING|resume")
+                    end
+                end
+                if orig_focus then
+                    return orig_focus(focused)
                 end
             end
         end

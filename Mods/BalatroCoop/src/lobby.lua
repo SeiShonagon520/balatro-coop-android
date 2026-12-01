@@ -8,6 +8,8 @@ return function(C)
 
     C.state.room.lobby = {
         ip = "",
+        seed = "",
+        seed_display = "",
         status = "Create a room or enter the host IP or IP:port",
         p1 = "P1: waiting",
         p2 = "P2: waiting",
@@ -100,21 +102,26 @@ return function(C)
         C.state.game.pending_host_run_sync = nil
         C.state.game.pending_action = nil
         C.state.room.lobby.ready = { false, false }
+        C.state.room.lobby.seed = ""
+        C.state.room.lobby.seed_display = ""
+        C.state.room.auto_reconnect = nil
+        C.state.room.reconnect_toast = nil
+        if C.reset_coop_stats then C.reset_coop_stats() end
         C.state.room.lobby.status = tr("Disconnected")
     end
-    function C.connect_room(address)
+    function C.connect_room(address, silent)
         local ip, port = C.runtime.parse_address(address)
         if not ip then
-            C.connection_error("INVALID_IP")
+            if not silent then C.connection_error("INVALID_IP") end
             return false
         end
         if not C.runtime.check() then
-            C.connection_error("NETWORK_ERROR")
+            if not silent then C.connection_error("NETWORK_ERROR") end
             return false
         end
         local created, tcp, reason = pcall(socket.tcp)
         if not created or not tcp then
-            C.connection_error("NETWORK_ERROR", reason)
+            if not silent then C.connection_error("NETWORK_ERROR", reason) end
             return false
         end
         tcp:settimeout(0)
@@ -123,11 +130,13 @@ return function(C)
         if ok then
             C.finish_connect(tcp)
         elseif err == "timeout" or err == "Operation already in progress" or err == "Operation now in progress" then
-            C.state.room.connecting = { tcp = tcp, ip = ip, port = port, deadline = love.timer.getTime() + 8 }
-            C.state.room.lobby.status = tr("Connecting to Host...")
+            C.state.room.connecting = { tcp = tcp, ip = ip, port = port, deadline = love.timer.getTime() + (silent and 4 or 8) }
+            if not silent then
+                C.state.room.lobby.status = tr("Connecting to Host...")
+            end
         else
             tcp:close()
-            C.connection_error(C.classify_network_error(err), err)
+            if not silent then C.connection_error(C.classify_network_error(err), err) end
             return false
         end
         return true
@@ -295,8 +304,28 @@ return function(C)
                         w = 6,
                         scale = 0.7,
                     })
+                    if not (C.state.room.room_server and C.state.room.room_server.resume_save) then
+                        nodes[#nodes + 1] = {
+                            n = G.UIT.R,
+                            config = { align = "cm", padding = 0.04 },
+                            nodes = {
+                                create_text_input({
+                                    ref_table = l,
+                                    ref_value = "seed",
+                                    coop_seed = true,
+                                    extended_corpus = true,
+                                    max_length = 16,
+                                    w = 3.2,
+                                    prompt_text = tr("Seed (optional)"),
+                                }),
+                                UIBox_button({ label = { tr("Paste Seed") }, button = "coop_paste_seed", minw = 1.6, minh = 0.42, scale = 0.26, colour = G.C.GREY, col = true }),
+                                UIBox_button({ label = { tr("Clear Seed") }, button = "coop_clear_seed", minw = 1.0, minh = 0.42, scale = 0.26, colour = G.C.GREY, col = true }),
+                            },
+                        }
+                    end
                 else
                     nodes[#nodes + 1] = bound_text("difficulty")
+                    nodes[#nodes + 1] = bound_text("seed_display")
                 end
                 button("Ready / Cancel ready", "coop_ready", G.C.GREEN)
                 if C.state.room.player_id == 1 then
@@ -404,10 +433,30 @@ return function(C)
             C.hooks.ip_input_wrapper = function(args)
                 local hook = G.CONTROLLER and G.CONTROLLER.text_input_hook
                 local config = hook and hook.config and hook.config.ref_table
-                if not config or not config.coop_ipv4 then
+                if not config or (not config.coop_ipv4 and not config.coop_seed) then
                     return original(args)
                 end
                 local key = args and args.key or ""
+                if config.coop_seed then
+                    key = key:match("^kp(%d)$") or key
+                    if key:match("^[a-zA-Z0-9]$") then
+                        local ch = key:upper()
+                        local text = config.text
+                        TRANSPOSE_TEXT_INPUT(0)
+                        if #text.ref_table[text.ref_value] < config.max_length then
+                            MODIFY_TEXT_INPUT({ letter = ch, text_table = text, pos = text.current_position + 1 })
+                            TRANSPOSE_TEXT_INPUT(1)
+                            C.send_message("LOBBY_SEED|" .. tostring(C.state.room.lobby.seed or ""))
+                        end
+                        return
+                    end
+                    if key == "backspace" or key == "delete" or key == "left" or key == "right" or key == "return" then
+                        local res = original(args)
+                        C.send_message("LOBBY_SEED|" .. tostring(C.state.room.lobby.seed or ""))
+                        return res
+                    end
+                    return
+                end
                 key = key:match("^kp(%d)$") or key
                 if key == "kp." or key == "kpdecimal" or key == "period" then
                     key = "."
@@ -443,8 +492,9 @@ return function(C)
             C.hooks.textinput_wrapper = function(text)
                 local hook = G.CONTROLLER and G.CONTROLLER.text_input_hook
                 local config = hook and hook.config and hook.config.ref_table
-                if config and config.coop_ipv4 and type(text) == "string" then
-                    for ch in text:gmatch("[0-9.:]") do
+                if config and (config.coop_ipv4 or config.coop_seed) and type(text) == "string" then
+                    local pat = config.coop_seed and "[a-zA-Z0-9]" or "[0-9.:]"
+                    for ch in text:gmatch(pat) do
                         if G.FUNCS and G.FUNCS.text_input_key then
                             G.FUNCS.text_input_key({ key = ch })
                         end
@@ -469,6 +519,29 @@ return function(C)
         end
         G.FUNCS.coop_inspect = function()
             C.show_opponent_info()
+        end
+        G.FUNCS.coop_stats = function()
+            if C.show_coop_stats then
+                C.show_coop_stats()
+            end
+        end
+        G.FUNCS.coop_paste_seed = function()
+            local text = (G.F_LOCAL_CLIPBOARD and G.CLIPBOARD) or (love.system and love.system.getClipboardText and love.system.getClipboardText()) or ""
+            local cleaned = tostring(text):upper():gsub("[^A-Z0-9]", ""):sub(1, 16)
+            if #cleaned > 0 then
+                C.state.room.lobby.seed = cleaned
+                C.send_message("LOBBY_SEED|" .. cleaned)
+            else
+                C.state.room.lobby.status = tr("Clipboard has no valid seed.")
+            end
+            if G.CONTROLLER then G.CONTROLLER.text_input_hook = nil end
+            C.show_lobby()
+        end
+        G.FUNCS.coop_clear_seed = function()
+            C.state.room.lobby.seed = ""
+            C.send_message("LOBBY_SEED|")
+            if G.CONTROLLER then G.CONTROLLER.text_input_hook = nil end
+            C.show_lobby()
         end
         G.FUNCS.coop_info_close = function()
             C.clear_opponent_popup()
@@ -728,6 +801,16 @@ return function(C)
                                 scale = 0.3,
                             })
                         )
+                        table.insert(
+                            definition.nodes,
+                            UIBox_button({
+                                label = { tr("CO-OP STATS") },
+                                button = "coop_stats",
+                                minw = 3,
+                                minh = 0.5,
+                                scale = 0.3,
+                            })
+                        )
                     end
                 end
                 return definition
@@ -790,6 +873,15 @@ return function(C)
                     G.FUNCS.exit_overlay_menu()
                 end
             end
+            return true
+        end
+        if k == "COOP_PONG" then
+            return true
+        end
+        if k == "LOBBY_SEED" then
+            local s = tostring(p[2] or "")
+            l.seed = s
+            l.seed_display = tr("Shared Seed") .. ": " .. (#s > 0 and s or tr("Random Seed"))
             return true
         end
         if k == "COOP_SAVE_NOW" then
@@ -899,7 +991,7 @@ return function(C)
 
     C.protocol.register(
         "client",
-        { "COOP_SAVE_NOW", "LOBBY_LAUNCH", "LOBBY_RESUME", "LOBBY_STATE", "PEER_LEFT", "PEER_REJOINED", "PLAYER_META", "REJOIN_STATE", "ROOM_ERROR" },
+        { "COOP_PONG", "COOP_SAVE_NOW", "LOBBY_LAUNCH", "LOBBY_RESUME", "LOBBY_SEED", "LOBBY_STATE", "PEER_LEFT", "PEER_REJOINED", "PLAYER_META", "REJOIN_STATE", "ROOM_ERROR" },
         handle
     )
 end

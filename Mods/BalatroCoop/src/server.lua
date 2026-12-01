@@ -39,11 +39,21 @@ return function(C)
             run_setup = r and r.run_setup ~= "" and r.run_setup or nil,
             blind_setup = r and r.blind_setup ~= "" and r.blind_setup or nil,
             resume_save = r or nil,
+            custom_seed = r and r.seed or "",
+            pending_blind_ready = {},
+            stats = r and r.stats or {
+                p1_total = 0, p2_total = 0,
+                p1_hands = 0, p2_hands = 0,
+                p1_best = 0, p1_best_hand = "-",
+                p2_best = 0, p2_best_hand = "-",
+                p1_mvps = 0, p2_mvps = 0,
+            },
         }, Room)
     end
     function Room:rejoin_sync(id)
         self:snapshot()
         self:send(id, C.encode_session_state("REJOIN_STATE", self))
+        self:send(id, C.encode_stats(self.stats))
         self:phase_snapshot()
         if self.market and self.market_snapshot then
             self:market_snapshot()
@@ -72,6 +82,7 @@ return function(C)
             self.clients[2] and "1" or "0",
             self.started and "1" or "0",
         }, "|"))
+        self:all("LOBBY_SEED|" .. tostring(self.custom_seed or ""))
     end
     function Room:phase_snapshot()
         if self.focus then
@@ -128,6 +139,16 @@ return function(C)
         if not self.clients[id].version then
             return
         end
+        if k == "COOP_PING" then
+            self:send(id, "COOP_PONG|" .. tostring(p[2] or ""))
+            return
+        end
+        if k == "LOBBY_SEED" and id == 1 and not self.started then
+            local cleaned = tostring(p[2] or ""):upper():gsub("[^A-Z0-9]", ""):sub(1, 16)
+            self.custom_seed = cleaned
+            self:snapshot()
+            return
+        end
         if k == "LOBBY_DECK" and not self.started and p[2] and p[2]:match("^b_[%w_]+$") then
             self.decks[id] = p[2]
             self.ready[id] = false
@@ -159,10 +180,23 @@ return function(C)
             if self.resume_save then
                 self.seed = self.seed or tostring(math.floor(socket.gettime() * 1000) % 100000000)
                 self:all(C.encode_session_state("LOBBY_RESUME", self))
+                self:all(C.encode_stats(self.stats))
                 self:phase_snapshot()
                 self.resume_save = nil
             else
-                self.seed = tostring(math.floor(socket.gettime() * 1000) % 100000000)
+                if self.custom_seed and #self.custom_seed > 0 then
+                    self.seed = self.custom_seed
+                else
+                    self.seed = tostring(math.floor(socket.gettime() * 1000) % 100000000)
+                end
+                self.stats = {
+                    p1_total = 0, p2_total = 0,
+                    p1_hands = 0, p2_hands = 0,
+                    p1_best = 0, p1_best_hand = "-",
+                    p2_best = 0, p2_best_hand = "-",
+                    p1_mvps = 0, p2_mvps = 0,
+                }
+                self:all(C.encode_stats(self.stats))
                 self:all(
                     "LOBBY_LAUNCH|"
                         .. self.stake
@@ -239,23 +273,40 @@ return function(C)
             local context = p[2] .. "|" .. p[3]
             if context ~= self.context then
                 self.context = context
-                self.blindready = {}
+                self.pending_blind_ready = self.pending_blind_ready or {}
+                self.blindready = self.pending_blind_ready[context] or {}
+                self.pending_blind_ready[context] = nil
                 self.blindcommit = nil
+                if
+                    self.clients[2]
+                    and self.blindready[1]
+                    and self.blindready[1] ~= "NONE"
+                    and self.blindready[1] == self.blindready[2]
+                then
+                    self.blindcommit = self.blindready[1]
+                end
             end
             self.focus = table.concat(p, "|", 2)
             self:phase_snapshot()
             return
         end
-        if k == "READY" and p[2] == "BLIND" and #p == 6 and self.focus then
-            if p[3] .. "|" .. p[4] ~= self.context then
-                self:phase_snapshot()
-                return
-            end
+        if k == "READY" and p[2] == "BLIND" and #p == 6 then
             local choice = p[6]
             if choice ~= "NONE" and choice ~= "SELECT" and choice ~= "SKIP" then
                 return
             end
             if p[4] == "Boss" and choice == "SKIP" then
+                return
+            end
+            local req_ctx = p[3] .. "|" .. p[4]
+            if not self.focus or req_ctx ~= self.context then
+                -- Cache early ready click so it is not dropped before host BLIND_FOCUS arrives
+                self.pending_blind_ready = self.pending_blind_ready or {}
+                self.pending_blind_ready[req_ctx] = self.pending_blind_ready[req_ctx] or {}
+                self.pending_blind_ready[req_ctx][id] = choice
+                if self.focus then
+                    self:phase_snapshot()
+                end
                 return
             end
             if not self.blindcommit then
@@ -293,6 +344,27 @@ return function(C)
                 self.total = self.total + score
                 self.scores[id] = (self.scores[id] or 0) + score
                 self.hands[id] = hands
+                self.stats = self.stats or {
+                    p1_total = 0, p2_total = 0, p1_hands = 0, p2_hands = 0,
+                    p1_best = 0, p1_best_hand = "-", p2_best = 0, p2_best_hand = "-",
+                    p1_mvps = 0, p2_mvps = 0,
+                }
+                if id == 1 then
+                    self.stats.p1_total = (self.stats.p1_total or 0) + score
+                    self.stats.p1_hands = (self.stats.p1_hands or 0) + 1
+                    if score > (self.stats.p1_best or 0) then
+                        self.stats.p1_best = score
+                        self.stats.p1_best_hand = tostring(p[2] or "-")
+                    end
+                elseif id == 2 then
+                    self.stats.p2_total = (self.stats.p2_total or 0) + score
+                    self.stats.p2_hands = (self.stats.p2_hands or 0) + 1
+                    if score > (self.stats.p2_best or 0) then
+                        self.stats.p2_best = score
+                        self.stats.p2_best_hand = tostring(p[2] or "-")
+                    end
+                end
+                self:all(C.encode_stats(self.stats))
                 self:all("SCORE_REVISION|" .. self.round .. "|" .. self.rev)
                 self:all(
                     "PLAYER_HAND|"
@@ -312,6 +384,15 @@ return function(C)
             self:all("HAND_RESULT|" .. id .. "|" .. self.total .. "|" .. self.target .. "|" .. self.round)
             if not self.won and not self.lost and self.total >= self.target then
                 self.won = true
+                if self.stats then
+                    local s1, s2 = self.scores[1] or 0, self.scores[2] or 0
+                    if s1 > s2 then
+                        self.stats.p1_mvps = (self.stats.p1_mvps or 0) + 1
+                    elseif s2 > s1 then
+                        self.stats.p2_mvps = (self.stats.p2_mvps or 0) + 1
+                    end
+                    self:all(C.encode_stats(self.stats))
+                end
                 self:all("BLIND_WON|" .. self.total .. "|" .. self.target .. "|" .. self.round)
             elseif
                 not self.won
@@ -409,10 +490,12 @@ return function(C)
         "BLIND_FOCUS",
         "BLIND_SETUP",
         "COOP_HELLO",
+        "COOP_PING",
         "COOP_SAVE_NOW",
         "HAND_PLAYED",
         "LOBBY_DECK",
         "LOBBY_READY",
+        "LOBBY_SEED",
         "LOBBY_STAKE",
         "LOBBY_START",
         "PLAYER_META",

@@ -11,6 +11,7 @@ local modules = {
     "protocol",
 
     "codec",
+    "stats",
     "server",
     "network",
     "round_ui",
