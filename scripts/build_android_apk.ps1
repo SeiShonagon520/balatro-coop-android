@@ -87,7 +87,7 @@ try {
 do
     local ok, err = pcall(function()
         if love and love.system and love.system.getOS() == "Android" then
-            local marker = "Mods/.bundled_bcoop_0.2.2_v3"
+            local marker = "Mods/.bundled_bcoop_0.2.2_v5"
             if not love.filesystem.getInfo(marker) or not love.filesystem.getInfo("Mods/BalatroCoop/main.lua") or not love.filesystem.getInfo("Mods/smods/version.lua") then
                 local zip_data = love.filesystem.read("BalatroCoop_Android_Mods.zip")
                 if zip_data then

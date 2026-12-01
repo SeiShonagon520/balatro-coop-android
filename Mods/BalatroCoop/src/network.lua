@@ -100,6 +100,9 @@ return function(C)
         lg.origin()
         lg.setShader()
         lg.setScissor()
+        if G and G.LANG and G.LANG.font and G.LANG.font.FONT then
+            lg.setFont(G.LANG.font.FONT)
+        end
         local font = lg.getFont()
         local tw = font and font:getWidth(text) or (#text * 10)
         local th = font and font:getHeight() or 18
