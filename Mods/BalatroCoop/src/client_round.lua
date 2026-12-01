@@ -175,6 +175,7 @@ return function(C)
                 C.state.game.pending_shared_win = true
                 -- An in-flight local hand still needs its own HAND_RESULT ack.
                 C.log.debug("[BalatroCoop] Shared blind won")
+                if C.save_coop_session then C.save_coop_session(true) end
             end
             return
         end
@@ -391,6 +392,7 @@ return function(C)
             C.state.game.pending_shop_ready_state = nil
             C.state.game.committed_shop_round = nil
             C.log.debug("[BalatroCoop] Starting shared blind " .. blind_key .. " (round " .. round_id .. ")")
+            if C.save_coop_session then C.save_coop_session(true) end
             return
         end
 

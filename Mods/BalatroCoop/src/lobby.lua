@@ -15,12 +15,15 @@ return function(C)
         decks = { "b_red", "b_red" },
         ready = { false, false },
     }
+    local function tr(text)
+        return C.tr and C.tr(text) or text
+    end
     local function row_text(text, scale)
         return {
             n = G.UIT.R,
             config = { align = "cm", padding = 0.04 },
             nodes = {
-                { n = G.UIT.T, config = { text = text, scale = scale or 0.32, colour = G.C.UI.TEXT_LIGHT } },
+                { n = G.UIT.T, config = { text = tr(text), scale = scale or 0.32, colour = G.C.UI.TEXT_LIGHT } },
             },
         }
     end
@@ -97,7 +100,7 @@ return function(C)
         C.state.game.pending_host_run_sync = nil
         C.state.game.pending_action = nil
         C.state.room.lobby.ready = { false, false }
-        C.state.room.lobby.status = "Disconnected"
+        C.state.room.lobby.status = tr("Disconnected")
     end
     function C.connect_room(address)
         local ip, port = C.runtime.parse_address(address)
@@ -121,7 +124,7 @@ return function(C)
             C.finish_connect(tcp)
         elseif err == "timeout" or err == "Operation already in progress" or err == "Operation now in progress" then
             C.state.room.connecting = { tcp = tcp, ip = ip, port = port, deadline = love.timer.getTime() + 8 }
-            C.state.room.lobby.status = "Connecting to Host..."
+            C.state.room.lobby.status = tr("Connecting to Host...")
         else
             tcp:close()
             C.connection_error(C.classify_network_error(err), err)
@@ -146,6 +149,9 @@ return function(C)
     function C.show_lobby()
         C.state.ui.lobby_open = true
         local l = C.state.room.lobby
+        if l.status == "Create a room or enter the host IP or IP:port" then
+            l.status = tr(l.status)
+        end
         local healthy = C.runtime.check()
         local lan = C.lan.refresh()
         local nodes = {
@@ -155,7 +161,7 @@ return function(C)
         }
         local function button(label, callback, colour)
             nodes[#nodes + 1] = UIBox_button({
-                label = { label },
+                label = { tr(label) },
                 button = callback,
                 minw = 6,
                 minh = 0.5,
@@ -189,10 +195,49 @@ return function(C)
         if not healthy then
             nodes[#nodes + 1] = row_text("Co-op unavailable. Open Environment check to resolve dependencies.", 0.23)
         elseif C.state.room.connecting then
-            button("Cancel connection", "coop_leave", G.C.GREY)
+            button("Cancel connection", "coop_cancel_connect", G.C.GREY)
+        elseif not C.state.room.tcp and C.state.room.lobby_launched then
+            -- Mid-run disconnect: allow seamless reconnect to host without leaving run!
+            nodes[#nodes + 1] = create_text_input({
+                ref_table = l,
+                ref_value = "ip",
+                coop_ipv4 = true,
+                extended_corpus = true,
+                max_length = 21,
+                w = 5,
+                prompt_text = tr("Host IP or IP:port"),
+            })
+            nodes[#nodes + 1] = {
+                n = G.UIT.R,
+                config = { align = "cm", padding = 0.04 },
+                nodes = {
+                    UIBox_button({ label = { tr("Keypad") }, button = "coop_keypad", minw = 1.9, minh = 0.42, scale = 0.28, colour = G.C.ORANGE, col = true }),
+                    UIBox_button({ label = { tr("Paste IP") }, button = "coop_paste_ip", minw = 2.0, minh = 0.42, scale = 0.28, colour = G.C.GREY, col = true }),
+                    UIBox_button({ label = { tr("Clear") }, button = "coop_clear_ip", minw = 1.4, minh = 0.42, scale = 0.28, colour = G.C.GREY, col = true }),
+                },
+            }
+            button("Reconnect", "coop_reconnect", G.C.GREEN)
+            button("Save co-op", "coop_save", G.C.BLUE)
+            button("Leave room", "coop_leave", G.C.GREY)
         elseif not C.state.room.tcp then
             address_panel(false)
-            button("Create room", "coop_create", G.C.GREEN)
+            local has_save, save_data = C.has_coop_save and C.has_coop_save()
+            if has_save and save_data then
+                local summary = C.is_zh()
+                    and ("已有存档：底注 " .. tostring(save_data.ante or 1) .. " · 第 " .. tostring(save_data.round or 0) .. " 回合 (" .. tostring(save_data.saved_at or "") .. ")")
+                    or ("Saved: Ante " .. tostring(save_data.ante or 1) .. " / Round " .. tostring(save_data.round or 0) .. " (" .. tostring(save_data.saved_at or "") .. ")")
+                nodes[#nodes + 1] = row_text(summary, 0.23)
+                nodes[#nodes + 1] = {
+                    n = G.UIT.R,
+                    config = { align = "cm", padding = 0.04 },
+                    nodes = {
+                        UIBox_button({ label = { tr("Create room") }, button = "coop_create", minw = 2.9, minh = 0.48, scale = 0.32, colour = G.C.GREEN, col = true }),
+                        UIBox_button({ label = { tr("Resume saved room") }, button = "coop_create_resume", minw = 3.0, minh = 0.48, scale = 0.32, colour = G.C.ORANGE, col = true }),
+                    },
+                }
+            else
+                button("Create room", "coop_create", G.C.GREEN)
+            end
             nodes[#nodes + 1] = row_text("Join another player's room", 0.28)
             nodes[#nodes + 1] = row_text("LAN / public IPv4; optional :port", 0.23)
             nodes[#nodes + 1] = create_text_input({
@@ -202,15 +247,15 @@ return function(C)
                 extended_corpus = true,
                 max_length = 21,
                 w = 5,
-                prompt_text = "Host IP or IP:port",
+                prompt_text = tr("Host IP or IP:port"),
             })
             nodes[#nodes + 1] = {
                 n = G.UIT.R,
                 config = { align = "cm", padding = 0.04 },
                 nodes = {
-                    UIBox_button({ label = { "Keypad" }, button = "coop_keypad", minw = 1.9, minh = 0.42, scale = 0.28, colour = G.C.ORANGE, col = true }),
-                    UIBox_button({ label = { "Paste IP" }, button = "coop_paste_ip", minw = 2.0, minh = 0.42, scale = 0.28, colour = G.C.GREY, col = true }),
-                    UIBox_button({ label = { "Clear" }, button = "coop_clear_ip", minw = 1.4, minh = 0.42, scale = 0.28, colour = G.C.GREY, col = true }),
+                    UIBox_button({ label = { tr("Keypad") }, button = "coop_keypad", minw = 1.9, minh = 0.42, scale = 0.28, colour = G.C.ORANGE, col = true }),
+                    UIBox_button({ label = { tr("Paste IP") }, button = "coop_paste_ip", minw = 2.0, minh = 0.42, scale = 0.28, colour = G.C.GREY, col = true }),
+                    UIBox_button({ label = { tr("Clear") }, button = "coop_clear_ip", minw = 1.4, minh = 0.42, scale = 0.28, colour = G.C.GREY, col = true }),
                 },
             }
             button("Join room", "coop_join")
@@ -230,7 +275,7 @@ return function(C)
                     end
                 end
                 nodes[#nodes + 1] = create_option_cycle({
-                    label = "Your deck",
+                    label = tr("Your deck"),
                     options = names,
                     current_option = selected,
                     opt_callback = "coop_deck",
@@ -238,9 +283,13 @@ return function(C)
                     scale = 0.7,
                 })
                 if C.state.room.player_id == 1 then
+                    local stake_opts = {
+                        tr("White"), tr("Red"), tr("Green"), tr("Black"),
+                        tr("Blue"), tr("Purple"), tr("Orange"), tr("Gold"),
+                    }
                     nodes[#nodes + 1] = create_option_cycle({
-                        label = "Stake / difficulty",
-                        options = { "White", "Red", "Green", "Black", "Blue", "Purple", "Orange", "Gold" },
+                        label = tr("Stake / difficulty"),
+                        options = stake_opts,
                         current_option = l.stake,
                         opt_callback = "coop_stake",
                         w = 6,
@@ -251,8 +300,12 @@ return function(C)
                 end
                 button("Ready / Cancel ready", "coop_ready", G.C.GREEN)
                 if C.state.room.player_id == 1 then
-                    button("Start together", "coop_launch", G.C.RED)
+                    local start_lbl = (C.state.room.room_server and C.state.room.room_server.resume_save)
+                        and "Resume together" or "Start together"
+                    button(start_lbl, "coop_launch", G.C.RED)
                 end
+            else
+                button("Save co-op", "coop_save", G.C.GREEN)
             end
             button("Leave room", "coop_leave", G.C.GREY)
         end
@@ -265,12 +318,12 @@ return function(C)
     end
     function C.show_ip_keypad()
         local l = C.state.room.lobby
-        l.ip_display = (#l.ip > 0) and l.ip or "Enter Host IP or IP:port"
+        l.ip_display = (#l.ip > 0) and l.ip or tr("Enter Host IP or IP:port")
         local function krow(keys)
             local row = {}
             for _, item in ipairs(keys) do
                 row[#row + 1] = UIBox_button({
-                    label = { item[1] },
+                    label = { tr(item[1]) },
                     button = item[2],
                     minw = item[3] or 1.6,
                     minh = 0.55,
@@ -281,6 +334,8 @@ return function(C)
             end
             return { n = G.UIT.R, config = { align = "cm", padding = 0.05 }, nodes = row }
         end
+        local join_btn = C.state.room.lobby_launched and "coop_reconnect" or "coop_join"
+        local join_lbl = C.state.room.lobby_launched and "Reconnect" or "Join room"
         local nodes = {
             row_text("ENTER HOST IP / PORT", 0.42),
             {
@@ -308,8 +363,8 @@ return function(C)
                 { "Clear", "coop_kp_clear", 1.6, G.C.GREY },
             }),
             UIBox_button({
-                label = { "Join room" },
-                button = "coop_join",
+                label = { tr(join_lbl) },
+                button = join_btn,
                 minw = 5.2,
                 minh = 0.55,
                 scale = 0.38,
@@ -325,7 +380,7 @@ return function(C)
     end
     function C.show_lan_addresses()
         local lan = C.lan.refresh()
-        local labels = {"Choose your shared LAN"}
+        local labels = { tr("Choose your shared LAN") }
         local selected = 1
         for i, entry in ipairs(lan.entries) do
             labels[#labels + 1] = entry.ip .. " (" .. entry.label .. ")"
@@ -334,9 +389,9 @@ return function(C)
         local nodes = {
             row_text("LAN addresses", 0.45),
             row_text("Choose the network shared with the other player.", 0.26),
-            create_option_cycle({label = "Your LAN IP", options = labels, current_option = selected,
+            create_option_cycle({label = tr("Your LAN IP"), options = labels, current_option = selected,
                 opt_callback = "coop_address_choice", w = 6, scale = 0.7}),
-            UIBox_button({label = {"Refresh IP"}, button = "coop_refresh_addresses", minw = 6}),
+            UIBox_button({label = { tr("Refresh IP") }, button = "coop_refresh_addresses", minw = 6}),
         }
         G.FUNCS.overlay_menu({definition = create_UIBox_generic_options({back_func = "coop_lobby", contents = nodes})})
     end
@@ -430,12 +485,12 @@ return function(C)
             local lan = C.state.ui.lan
             if lan and lan.selected and love.system and love.system.setClipboardText then
                 love.system.setClipboardText(lan.selected)
-                C.state.room.lobby.status = "Your LAN IP copied. Share it when hosting."
+                C.state.room.lobby.status = tr("Your LAN IP copied. Share it when hosting.")
             end
         end
         local function update_ip_display()
             local l = C.state.room.lobby
-            l.ip_display = (#l.ip > 0) and l.ip or "Enter Host IP or IP:port"
+            l.ip_display = (#l.ip > 0) and l.ip or tr("Enter Host IP or IP:port")
         end
         local function append_ip_char(ch, in_keypad)
             local l = C.state.room.lobby
@@ -474,9 +529,9 @@ return function(C)
             local cleaned = tostring(text):gsub("%s+", ""):gsub("[^0-9.:]", ""):sub(1, 21)
             if #cleaned > 0 then
                 C.state.room.lobby.ip = cleaned
-                C.state.room.lobby.status = "Pasted IP: " .. cleaned
+                C.state.room.lobby.status = tr("Pasted IP: " .. cleaned)
             else
-                C.state.room.lobby.status = "Clipboard has no IPv4 address."
+                C.state.room.lobby.status = tr("Clipboard has no IPv4 address.")
             end
             update_ip_display()
         end
@@ -493,9 +548,9 @@ return function(C)
             local cleaned = tostring(text):gsub("%s+", ""):gsub("[^0-9.:]", ""):sub(1, 21)
             if #cleaned > 0 then
                 C.state.room.lobby.ip = cleaned
-                C.state.room.lobby.status = "Pasted IP: " .. cleaned
+                C.state.room.lobby.status = tr("Pasted IP: " .. cleaned)
             else
-                C.state.room.lobby.status = "Clipboard has no IPv4 address."
+                C.state.room.lobby.status = tr("Clipboard has no IPv4 address.")
             end
             update_ip_display()
             if G.CONTROLLER then G.CONTROLLER.text_input_hook = nil end
@@ -532,7 +587,7 @@ return function(C)
                 rows[#rows + 1] = row_text(line, 0.22)
             end
             if C.runtime.ready then rows[#rows + 1] = row_text("Ready for LAN co-op", 0.3) end
-            rows[#rows + 1] = UIBox_button({ label = { "Copy diagnostics" }, button = "coop_diagnostics", minw = 5 })
+            rows[#rows + 1] = UIBox_button({ label = { tr("Copy diagnostics") }, button = "coop_diagnostics", minw = 5 })
             G.FUNCS.overlay_menu({definition = create_UIBox_generic_options({
                 back_func = "coop_lobby", contents = rows,
             })})
@@ -558,7 +613,34 @@ return function(C)
             end
             local server, err = C.Room.new(C.runtime.port)
             if not server then
-                C.state.room.lobby.status = "Port 22122 unavailable: close the old server"
+                C.state.room.lobby.status = tr("Port 22122 unavailable: close the old server")
+                C.show_lobby()
+                return
+            end
+            C.state.room.room_server = server
+            C.lan.refresh(true)
+            if not C.connect_room("127.0.0.1") then
+                server:close()
+                C.state.room.room_server = nil
+            end
+            C.show_lobby()
+        end
+        G.FUNCS.coop_create_resume = function()
+            local has_save, save_data = C.has_coop_save and C.has_coop_save()
+            if not has_save or not save_data then
+                C.state.room.lobby.status = tr("No saved co-op run found.")
+                C.show_lobby()
+                return
+            end
+            C.leave_room()
+            if not C.runtime.check() then
+                C.connection_error("NETWORK_ERROR")
+                C.show_lobby()
+                return
+            end
+            local server, err = C.Room.new(C.runtime.port, save_data)
+            if not server then
+                C.state.room.lobby.status = tr("Port 22122 unavailable: close the old server")
                 C.show_lobby()
                 return
             end
@@ -573,6 +655,25 @@ return function(C)
         G.FUNCS.coop_join = function()
             C.leave_room()
             C.connect_room(C.state.room.lobby.ip)
+            C.show_lobby()
+        end
+        G.FUNCS.coop_reconnect = function()
+            C.disconnect_transport()
+            C.connect_room(C.state.room.lobby.ip)
+            C.show_lobby()
+        end
+        G.FUNCS.coop_cancel_connect = function()
+            C.disconnect_transport()
+            C.state.room.lobby.status = tr("Disconnected")
+            C.show_lobby()
+        end
+        G.FUNCS.coop_save = function()
+            if C.save_coop_session then
+                C.save_coop_session(false)
+            end
+            if C.state.room.tcp then
+                C.send_message("COOP_SAVE_NOW")
+            end
             C.show_lobby()
         end
         G.FUNCS.coop_leave = function()
@@ -605,11 +706,11 @@ return function(C)
             local original = create_UIBox_options
             C.hooks.options_wrapper = function(...)
                 local definition = original(...)
-                if C.state.room.tcp and definition.nodes then
+                if (C.state.room.tcp or C.state.room.lobby_launched) and definition.nodes then
                     table.insert(
                         definition.nodes,
                         UIBox_button({
-                            label = { "CO-OP ROOM" },
+                            label = { tr("CO-OP ROOM") },
                             button = "coop_lobby",
                             minw = 3,
                             minh = 0.5,
@@ -620,7 +721,7 @@ return function(C)
                         table.insert(
                             definition.nodes,
                             UIBox_button({
-                                label = { "VIEW PARTNER" },
+                                label = { tr("VIEW PARTNER") },
                                 button = "coop_inspect",
                                 minw = 3,
                                 minh = 0.5,
@@ -643,7 +744,7 @@ return function(C)
                         column.nodes,
                         1,
                         UIBox_button({
-                            label = { "CO-OP / LAN" },
+                            label = { tr("CO-OP / LAN") },
                             button = "coop_lobby",
                             colour = G.C.GREEN,
                             minw = 6,
@@ -669,13 +770,39 @@ return function(C)
             return true
         end
         if k == "PEER_LEFT" then
-            l.status = "Other player disconnected. Leave room to restart."
+            l.status = tr("Other player disconnected. Leave room to restart.")
             C.state.room.peer_disconnected = true
             if C.state.room.lobby_launched then
+                if C.save_coop_session then C.save_coop_session(true) end
                 G.SETTINGS.paused = true
                 C.show_lobby()
             end
             return true
+        end
+        if k == "PEER_REJOINED" then
+            C.state.room.peer_disconnected = false
+            C.state.game.last_meta = nil
+            l.status = tr("Partner reconnected! Resuming run...")
+            if C.state.room.lobby_launched then
+                if G.SETTINGS then G.SETTINGS.paused = false end
+                if C.state.ui.lobby_open and G.OVERLAY_MENU and G.FUNCS and G.FUNCS.exit_overlay_menu then
+                    C.state.ui.lobby_open = false
+                    G.FUNCS.exit_overlay_menu()
+                end
+            end
+            return true
+        end
+        if k == "COOP_SAVE_NOW" then
+            if C.save_coop_session then
+                C.save_coop_session(false)
+            end
+            return true
+        end
+        if k == "REJOIN_STATE" then
+            return C.apply_session_state(p, false)
+        end
+        if k == "LOBBY_RESUME" then
+            return C.apply_session_state(p, true)
         end
         if k == "LOBBY_STATE" then
             l.stake = tonumber(p[2]) or 1
@@ -684,18 +811,27 @@ return function(C)
             if p[7] == "1" and p[8] == "0" then
                 C.state.room.peer_disconnected = false
             end
-            l.difficulty = "Stake: " .. l.stake
+            l.difficulty = tr("Stake: " .. l.stake)
             local function name(key)
                 if G.P_CENTERS[key] then
                     return localize({ type = "name_text", set = "Back", key = key })
                 end
                 return key
             end
-            l.p1 = "P1: " .. name(p[3]) .. (l.ready[1] and " [READY]" or " [NOT READY]")
-            l.p2 = p[7] == "1" and ("P2: " .. name(p[4]) .. (l.ready[2] and " [READY]" or " [NOT READY]"))
-                or "P2: waiting for player"
+            local r_yes = C.is_zh() and " [已准备]" or " [READY]"
+            local r_no = C.is_zh() and " [未准备]" or " [NOT READY]"
+            local p2_wait = C.is_zh() and "P2：等待队友加入…" or "P2: waiting for player"
+            l.p1 = "P1: " .. name(p[3]) .. (l.ready[1] and r_yes or r_no)
+            l.p2 = p[7] == "1" and ("P2: " .. name(p[4]) .. (l.ready[2] and r_yes or r_no)) or p2_wait
             if not C.state.room.peer_disconnected then
-                l.status = C.state.room.player_id == 1 and "Room created. Waiting for both players to be ready." or "Joined " .. l.ip
+                if C.state.room.player_id == 1 then
+                    local msg = (C.state.room.room_server and C.state.room.room_server.resume_save)
+                        and "Saved room created. Waiting for both players to be ready."
+                        or "Room created. Waiting for both players to be ready."
+                    l.status = tr(msg)
+                else
+                    l.status = tr("Joined " .. l.ip)
+                end
             end
             return true
         end
@@ -763,7 +899,7 @@ return function(C)
 
     C.protocol.register(
         "client",
-        { "LOBBY_LAUNCH", "LOBBY_STATE", "PEER_LEFT", "PLAYER_META", "ROOM_ERROR" },
+        { "COOP_SAVE_NOW", "LOBBY_LAUNCH", "LOBBY_RESUME", "LOBBY_STATE", "PEER_LEFT", "PEER_REJOINED", "PLAYER_META", "REJOIN_STATE", "ROOM_ERROR" },
         handle
     )
 end

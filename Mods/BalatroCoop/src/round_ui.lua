@@ -876,9 +876,9 @@ return function(C)
             },
         }
         local function section(title, items, known)
-            nodes[#nodes + 1] = row_text(title .. " (" .. #items .. ")", 0.22)
+            nodes[#nodes + 1] = row_text((C.tr and C.tr(title) or title) .. " (" .. #items .. ")", 0.22)
             if not known then
-                nodes[#nodes + 1] = row_text("Waiting for player info...", 0.22)
+                nodes[#nodes + 1] = row_text(C.tr and C.tr("Waiting for player info...") or "Waiting for player info...", 0.22)
                 return
             end
             if #items == 0 then

@@ -11,11 +11,22 @@ return function(C)
             C.leave_room()
         end
         if C.state.room.lobby_launch then
+            local resumed = C.state.room.lobby_launch.resumed
             C.state.room.lobby_launch.pending_start = nil
             args = args or {}
-            args.stake = C.state.room.lobby_launch.stake
-            args.seed = C.state.room.lobby_launch.seed
-            self.GAME.viewed_back = Back(G.P_CENTERS[C.state.room.lobby_launch.deck])
+            if not args.savetext then
+                args.stake = C.state.room.lobby_launch.stake
+                args.seed = C.state.room.lobby_launch.seed
+                self.GAME.viewed_back = Back(G.P_CENTERS[C.state.room.lobby_launch.deck])
+            end
+            C.state.room.lobby_launch.resumed = nil
+            local result = native_start_run(self, args)
+            if C.state.room.lobby_launched and C.state.room.tcp and C.state.room.player_id == 1 and not resumed then
+                C.state.game.pending_host_run_sync = true
+                C.state.game.last_host_blind_signature = nil
+                C.state.game.reported_host_win_round = nil
+            end
+            return result
         end
         local result = native_start_run(self, args)
 

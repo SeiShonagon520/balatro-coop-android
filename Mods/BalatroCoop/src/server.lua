@@ -4,7 +4,7 @@ return function(C)
     local split = C.protocol.split
     local finite = C.protocol.finite
 
-    function Room.new(port)
+    function Room.new(port, resume_save)
         if not socket then
             return nil, "NETWORK_ERROR"
         end
@@ -16,20 +16,39 @@ return function(C)
             return nil, err
         end
         listener:settimeout(0)
+        local r = resume_save
         return setmetatable({
             listener = listener,
             clients = {},
-            round = 0,
-            total = 0,
-            target = 0,
-            rev = 0,
-            scores = {},
-            hands = {},
+            round = r and (r.round or 0) or 0,
+            total = r and (r.total or 0) or 0,
+            target = r and (r.target or 0) or 0,
+            rev = r and (r.rev or 0) or 0,
+            scores = r and { [1] = r.scores and r.scores[1] or 0, [2] = r.scores and r.scores[2] or 0 } or {},
+            hands = r and { [1] = r.hands and r.hands[1] or 1, [2] = r.hands and r.hands[2] or 1 } or {},
             done = {},
-            decks = { "b_red", "b_red" },
+            decks = r and { (r.decks and r.decks[1]) or "b_red", (r.decks and r.decks[2]) or "b_red" } or { "b_red", "b_red" },
             ready = { false, false },
-            stake = 1,
+            stake = r and (r.stake or 1) or 1,
+            seed = r and r.seed or nil,
+            blind_key = r and r.blind_key or nil,
+            won = r and (r.won == true) or false,
+            lost = r and (r.lost == true) or false,
+            settled = r and (r.settled == true) or false,
+            focus = r and r.focus ~= "" and r.focus or nil,
+            run_setup = r and r.run_setup ~= "" and r.run_setup or nil,
+            blind_setup = r and r.blind_setup ~= "" and r.blind_setup or nil,
+            resume_save = r or nil,
         }, Room)
+    end
+    function Room:rejoin_sync(id)
+        self:snapshot()
+        self:send(id, C.encode_session_state("REJOIN_STATE", self))
+        self:phase_snapshot()
+        if self.market and self.market_snapshot then
+            self:market_snapshot()
+        end
+        self:all("PEER_REJOINED|" .. id)
     end
     function Room:send(id, msg)
         local c = self.clients[id]
@@ -99,7 +118,11 @@ return function(C)
             end
             self.clients[id].version = true
             self:send(id, "COOP_PROTOCOL|" .. C.PROTOCOL_VERSION)
-            self:snapshot()
+            if self.started then
+                self:rejoin_sync(id)
+            else
+                self:snapshot()
+            end
             return
         end
         if not self.clients[id].version then
@@ -133,20 +156,31 @@ return function(C)
                 return
             end
             self.started = true
-            self.seed = tostring(math.floor(socket.gettime() * 1000) % 100000000)
-            self:all(
-                "LOBBY_LAUNCH|"
-                    .. self.stake
-                    .. "|"
-                    .. self.seed
-                    .. "|"
-                    .. self.decks[1]
-                    .. "|"
-                    .. self.decks[2]
-            )
+            if self.resume_save then
+                self.seed = self.seed or tostring(math.floor(socket.gettime() * 1000) % 100000000)
+                self:all(C.encode_session_state("LOBBY_RESUME", self))
+                self:phase_snapshot()
+                self.resume_save = nil
+            else
+                self.seed = tostring(math.floor(socket.gettime() * 1000) % 100000000)
+                self:all(
+                    "LOBBY_LAUNCH|"
+                        .. self.stake
+                        .. "|"
+                        .. self.seed
+                        .. "|"
+                        .. self.decks[1]
+                        .. "|"
+                        .. self.decks[2]
+                )
+            end
             return
         end
         if not self.started then
+            return
+        end
+        if k == "COOP_SAVE_NOW" then
+            self:all("COOP_SAVE_NOW")
             return
         end
         if k == "PLAYER_META" and #msg < 16000 then
@@ -316,12 +350,14 @@ return function(C)
             incoming:settimeout(0)
             pcall(incoming.setoption, incoming, "tcp-nodelay", true)
             local id = not self.clients[1] and 1 or not self.clients[2] and 2
-            if not id or self.started then
+            if not id or (self.started and id ~= 2) then
                 incoming:send("ROOM_ERROR|ROOM_FULL\n")
                 incoming:close()
             else
                 self.clients[id] = { sock = incoming, input = "", out = "WELCOME|" .. id .. "\n" }
-                self:snapshot()
+                if not self.started then
+                    self:snapshot()
+                end
             end
         end
         for id, c in pairs(self.clients) do
@@ -373,6 +409,7 @@ return function(C)
         "BLIND_FOCUS",
         "BLIND_SETUP",
         "COOP_HELLO",
+        "COOP_SAVE_NOW",
         "HAND_PLAYED",
         "LOBBY_DECK",
         "LOBBY_READY",

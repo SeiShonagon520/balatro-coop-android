@@ -11,7 +11,8 @@ return function(C)
     }
     function C.connection_error(code, detail)
         C.state.room.connection_error = code
-        C.state.room.lobby.status = messages[code] or tostring(detail or code)
+        local raw = messages[code] or tostring(detail or code)
+        C.state.room.lobby.status = C.tr and C.tr(raw) or raw
         C.state.ui.refresh_lobby = true
         C.log.debug("Network " .. tostring(code) .. ": " .. tostring(detail or ""))
     end
@@ -40,7 +41,7 @@ return function(C)
         room.outgoing = ""
         room.recv_partial = ""
         room.handshake_deadline = love.timer.getTime() + 8
-        room.lobby.status = "Connected. Checking versions..."
+        room.lobby.status = C.tr and C.tr("Connected. Checking versions...") or "Connected. Checking versions..."
     end
     function C.update_connect()
         local room = C.state.room
@@ -152,7 +153,7 @@ return function(C)
         local n, err, last = C.state.room.tcp:send(C.state.room.outgoing)
         C.state.room.outgoing = C.state.room.outgoing:sub((n or last or 0) + 1)
         if err == "closed" then
-            C.state.room.lobby.status = "Connection lost"
+            C.state.room.lobby.status = C.tr and C.tr("Connection lost") or "Connection lost"
             C.state.room.peer_disconnected = true
         end
     end
