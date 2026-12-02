@@ -43,6 +43,13 @@ return function(C)
 
         -- Room creation & joining
         ["Create room"] = "创建房间",
+        ["Resume co-op save"] = "读取双方联机存档",
+        ["Import solo save"] = "用单人存档开联机",
+        ["Both players start with a copy of the solo save."] = "双方从单人存档的副本开始，各自继续游玩。",
+        ["Copying the solo save to your partner..."] = "正在把单人存档复制给队友…",
+        ["Solo save copied. Both players can now get ready."] = "单人存档已复制，双方可以准备。",
+        ["Solo save is missing, incompatible, or too large to copy."] = "单人存档不存在、不兼容或过大，无法复制。",
+        ["Join with both players before choosing a save."] = "双方都加入房间后再选择存档。",
         ["Resume saved room"] = "读取存档建房",
         ["Join another player's room"] = "加入好友的房间",
         ["LAN / public IPv4; optional :port"] = "输入局域网 / 组网 IPv4（端口可选 :22122）",
@@ -68,6 +75,13 @@ return function(C)
         ["Next"] = "下一页",
         ["This co-op room has ended."] = "本次联机房间已结束。",
         ["A player left the run."] = "有玩家离开了本局。",
+        ["Your partner is still in the run. Ask them to recover from the shared checkpoint."] = "队友仍在原对局，请队友选择「从共同检查点恢复」，然后双方返回大厅。",
+        ["Resume from the last shared checkpoint."] = "可以从最近的共同检查点继续。",
+        ["Return to the private server lobby"] = "返回云服大厅",
+        ["Recover from a shared checkpoint"] = "从共同检查点恢复",
+        ["Progress since the shared checkpoint will be lost."] = "恢复后，双方会失去这个共同检查点之后的进度。",
+        ["Confirm recovery"] = "确认恢复",
+        ["Both players have saved this checkpoint and the private server has recorded it."] = "双方都已保存这一检查点，云服也已记录。",
         ["Shop transaction interrupted. Resume from the last shared checkpoint."] = "商店交易中断，可从最后一个共享检查点继续。",
         ["Leave room"] = "离开房间",
 

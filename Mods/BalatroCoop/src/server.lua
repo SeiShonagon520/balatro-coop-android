@@ -4,22 +4,8 @@ return function(C)
     local split = C.protocol.split
     local finite = C.protocol.finite
 
-    function Room.new(port, resume_save)
-        if not socket then
-            return nil, "NETWORK_ERROR"
-        end
-        local ok, listener, err = pcall(socket.bind, "0.0.0.0", port)
-        if not ok then
-            return nil, tostring(listener)
-        end
-        if not listener then
-            return nil, err
-        end
-        listener:settimeout(0)
-        local r = resume_save
-        return setmetatable({
-            listener = listener,
-            clients = {},
+    local function initial_state(r)
+        return {
             round = r and (r.round or 0) or 0,
             total = r and (r.total or 0) or 0,
             target = r and (r.target or 0) or 0,
@@ -55,8 +41,33 @@ return function(C)
                 p2_best = 0, p2_best_hand = "-",
                 p1_mvps = 0, p2_mvps = 0,
             },
-        }, Room)
+        }
     end
+
+    function Room.new(port, resume_save)
+        if not socket then return nil, "NETWORK_ERROR" end
+        local ok, listener, err = pcall(socket.bind, "0.0.0.0", port)
+        if not ok then return nil, tostring(listener) end
+        if not listener then return nil, err end
+        listener:settimeout(0)
+        local room = initial_state(resume_save)
+        room.listener, room.clients = listener, {}
+        return setmetatable(room, Room)
+    end
+
+    function Room:both_connected()
+        local first, second = self.clients[1], self.clients[2]
+        return first and first.version and second and second.version
+    end
+
+    function Room:cancel_solo_restore()
+        for key, value in pairs(initial_state()) do self[key] = value end
+        self.resume_save, self.blind_key = nil, nil
+        self.checkpoint_phase, self.checkpoint_round, self.checkpoint_rev = nil, nil, nil
+        self:all("ROOM_RESTORE|NONE")
+        self:snapshot()
+    end
+
     function Room:make_checkpoint(phase)
         if self.checkpoint_phase == phase and self.checkpoint_round == self.round and self.checkpoint_rev == self.rev then
             return
@@ -82,7 +93,11 @@ return function(C)
         if self.market and self.market_snapshot then
             self:market_snapshot()
         end
-        self:all("PEER_REJOINED|" .. id)
+        if self:both_connected() then
+            self:all("PEER_REJOINED|" .. id)
+        else
+            self:send(id, "PEER_LEFT|" .. (3 - id))
+        end
     end
     function Room:send(id, msg)
         local c = self.clients[id]
@@ -109,8 +124,17 @@ return function(C)
         self:all("LOBBY_SEED|" .. tostring(self.custom_seed or ""))
         local r = self.resume_save
         if r then
-            local args = r.legacy and { "ROOM_RESTORE", "LEGACY", r.seed, r.stake, r.decks[1], r.decks[2] }
-                or { "ROOM_RESTORE", "CHECKPOINT", r.run_id, r.checkpoint }
+            local args
+            if r.mode == "SOLO" then
+                args = { "ROOM_RESTORE", "SOLO", r.seed, r.stake, r.decks[1] }
+            elseif r.legacy then
+                args = { "ROOM_RESTORE", "LEGACY", r.seed, r.stake, r.decks[1], r.decks[2] }
+                if r.native_state then
+                    args[7], args[8], args[9] = r.ante, r.native_state, r.blind_on_deck
+                end
+            else
+                args = { "ROOM_RESTORE", "CHECKPOINT", r.run_id, r.checkpoint }
+            end
             self:all(table.concat(args, "|"))
         end
     end
@@ -183,6 +207,43 @@ return function(C)
             self:send(id, "COOP_PONG|" .. tostring(p[2] or ""))
             return
         end
+        if k == "LOBBY_LOAD" and id == 1 and not self.started and not self.resume_save then
+            if not self:both_connected() then
+                self:send(id, "ROOM_ERROR|Join with both players before choosing a save.")
+                return
+            end
+            local restore = C.select_restore(p[2], self.clients[1].checkpoints, self.clients[2].checkpoints)
+            if not restore then
+                self:send(id, "ROOM_ERROR|CHECKPOINT_MISMATCH")
+                return
+            end
+            for key, value in pairs(initial_state(restore)) do self[key] = value end
+            self.solo_bytes, self.solo_ended, self.solo_received = 0, nil, nil
+            self:snapshot()
+            return
+        end
+        if not self.started and self.resume_save and self.resume_save.mode == "SOLO" then
+            if k == "SOLO_SAVE_CHUNK" and id == 1 and not self.solo_ended and self:both_connected()
+                and p[2] and #p[2] <= 20000 and p[2]:match("^[%da-f]+$")
+                and self.solo_bytes + #p[2] <= 1048576
+            then
+                self.solo_bytes = self.solo_bytes + #p[2]
+                self:send(2, msg)
+                return
+            elseif k == "SOLO_SAVE_END" and id == 1 and not self.solo_ended and self.solo_bytes > 0 then
+                self.solo_ended = true
+                self:send(2, msg)
+                return
+            elseif k == "SOLO_SAVE_READY" and id == 2 and self.solo_ended then
+                self.solo_received = true
+                self:all("SOLO_SAVE_READY")
+                return
+            elseif k == "SOLO_SAVE_FAILED" and id == 2 and self.solo_ended then
+                self:cancel_solo_restore()
+                self:all("ROOM_ERROR|SOLO_SAVE_UNAVAILABLE")
+                return
+            end
+        end
         if k == "LOBBY_SEED" and id == 1 and not self.started and not self.resume_save then
             local cleaned = tostring(p[2] or ""):upper():gsub("[^A-Z0-9]", ""):sub(1, 16)
             self.custom_seed = cleaned
@@ -204,8 +265,10 @@ return function(C)
             return
         elseif k == "LOBBY_READY" and not self.started then
             local r = self.resume_save
-            local key = r and not r.legacy and ("," .. r.run_id .. ":" .. r.checkpoint .. ",")
-            if p[2] == "1" and r and (p[3] ~= "MATCH" or key and not self.clients[id].checkpoints:find(key, 1, true)) then
+            local key = r and not r.legacy and r.mode ~= "SOLO" and ("," .. r.run_id .. ":" .. r.checkpoint .. ",")
+            if p[2] == "1" and r and (p[3] ~= "MATCH" or key and not self.clients[id].checkpoints:find(key, 1, true)
+                or r.mode == "SOLO" and not self.solo_received)
+            then
                 self:send(id, "ROOM_ERROR|CHECKPOINT_MISMATCH")
                 return
             end
@@ -225,7 +288,11 @@ return function(C)
             self.started = true
             self.run_id = self.run_id or ("lan-" .. string.format("%.0f", socket.gettime() * 1000000))
             if self.resume_save then
-                if self.resume_save.legacy then self.checkpoint = "legacy" end
+                if self.resume_save.legacy then
+                    self.checkpoint = "legacy"
+                elseif self.resume_save.mode == "SOLO" then
+                    self.checkpoint, self.checkpoint_phase = "import", "IMPORT"
+                end
                 self.seed = self.seed or tostring(math.floor(socket.gettime() * 1000) % 100000000)
                 self:all(C.encode_session_state("LOBBY_RESUME", self))
                 self:all(C.encode_stats(self.stats))
@@ -333,7 +400,7 @@ return function(C)
                 self.pending_blind_ready[context] = nil
                 self.blindcommit = nil
                 if
-                    self.clients[2]
+                    self:both_connected()
                     and self.blindready[1]
                     and self.blindready[1] ~= "NONE"
                     and self.blindready[1] == self.blindready[2]
@@ -369,7 +436,7 @@ return function(C)
             end
             if not self.blindcommit then
                 self.blindready[id] = choice
-                if self.clients[2] and choice ~= "NONE" and self.blindready[1] == self.blindready[2] then
+                if self:both_connected() and choice ~= "NONE" and self.blindready[1] == self.blindready[2] then
                     self.blindcommit = choice
                 end
             end
@@ -383,7 +450,7 @@ return function(C)
             self.shopready = self.shopready or {}
             if not self.shopcommit then
                 self.shopready[id] = p[4]
-                if self.clients[2] and self.shopready[1] == "NEXT" and self.shopready[2] == "NEXT" then
+                if self:both_connected() and self.shopready[1] == "NEXT" and self.shopready[2] == "NEXT" then
                     self.shopcommit = true
                 end
             end
@@ -463,7 +530,7 @@ return function(C)
             and self.won
         then
             self.done[id] = true
-            if self.clients[2] and self.done[1] and self.done[2] and not self.settled then
+            if self:both_connected() and self.done[1] and self.done[2] and not self.settled then
                 self.settled = true
                 local s1, s2 = self.scores[1] or 0, self.scores[2] or 0
                 if s1 ~= s2 then
@@ -532,11 +599,13 @@ return function(C)
                 c.sock:close()
                 self.clients[id] = nil
                 self.ready = { false, false }
-                self.done = {}
-                self.blindready = {}
-                self.blindcommit = nil
-                self.shopready = nil
-                self.shopcommit = nil
+                self.pending_blind_ready = {}
+                if not self.blindcommit then self.blindready = {} end
+                if not self.shopcommit then self.shopready = nil end
+                if self.market then self.market.present[id] = false end
+                if not self.started and self.resume_save and self.resume_save.mode == "SOLO" then
+                    self:cancel_solo_restore()
+                end
                 self:all("PEER_LEFT|" .. id)
                 self:snapshot()
             end
@@ -548,6 +617,11 @@ return function(C)
         "BLIND_FOCUS",
         "BLIND_SETUP",
         "COOP_HELLO",
+        "LOBBY_LOAD",
+        "SOLO_SAVE_CHUNK",
+        "SOLO_SAVE_END",
+        "SOLO_SAVE_READY",
+        "SOLO_SAVE_FAILED",
         "COOP_PING",
         "COOP_LEAVE",
         "RUN_FINISHED",

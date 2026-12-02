@@ -408,10 +408,12 @@ return function(C)
             C.state.room.player_id = tonumber(value)
             local room = C.state.room
             local launch = room.lobby_launch
+            local slot = launch and launch.player_id or room.recovery_slot or room.player_id
             C.send_message(table.concat({
                 "COOP_HELLO", C.PROTOCOL_VERSION, C.MOD_VERSION,
-                C.checkpoint_list(launch and launch.player_id or room.player_id),
+                C.checkpoint_list(slot),
                 launch and launch.run_id or "", launch and launch.player_id or "", room.reconnect_key or "",
+                room.recovery_slot and ("RECOVER:" .. room.recovery_slot) or "",
             }, "|"))
             C.state.ui.refresh_lobby = true
 

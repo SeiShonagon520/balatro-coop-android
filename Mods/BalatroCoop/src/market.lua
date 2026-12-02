@@ -125,6 +125,7 @@ return function(C)
             "SPECTRAL_PACK",
             "STANDARD_PACK",
             "BUFFOON_PACK",
+            "SMODS_BOOSTER_OPENED",
         }) do
             if G.STATES[name] and G.STATE == G.STATES[name] then
                 return true
@@ -273,6 +274,9 @@ return function(C)
             end
         end
     end
+    function S.can_sell_owned(card)
+        return card and not card.ability.eternal and card:can_sell_card()
+    end
     function S.afford(cost)
         return (G.GAME.dollars or 0) - (G.GAME.bankrupt_at or 0) >= cost
     end
@@ -315,7 +319,7 @@ return function(C)
                 return false
             end
             if t.kind == "SELL" then
-                return not card.ability.eternal and card:can_sell_card()
+                return S.can_sell_owned(card)
             end
             if t.kind == "USE" then
                 return card.ability.consumeable and card:can_use_consumeable()
@@ -364,8 +368,11 @@ return function(C)
                 if item.group == "cards" then
                     S.native_buy({ config = { ref_table = card } })
                 elseif item.group == "voucher" and S.in_pack() then
-                    -- Redeem in place: native use_card would steal the pack state.
+                    -- Steamodded's direct redeem also changes G.STATE. Keep the
+                    -- pack active while applying the partner's voucher effects.
+                    local pack_state = G.STATE
                     card:redeem()
+                    G.STATE = pack_state
                 else
                     S.native_use({ config = { ref_table = card } })
                 end

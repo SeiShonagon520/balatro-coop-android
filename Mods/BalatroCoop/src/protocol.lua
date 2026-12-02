@@ -51,8 +51,10 @@ return function(C)
         end
         -- A transaction or absent participant must not be bypassed by NEXT.
         local p = P.split(message)
-        if name == "READY" and p[2] == "SHOP" and self.market then
+        if name == "READY" and p[2] == "SHOP" and p[4] == "NEXT" and self.market then
             if self.market.tx or not self.market.present[1] or not self.market.present[2] then
+                self.shopready = self.shopready or {}
+                self:phase_snapshot()
                 return
             end
         end

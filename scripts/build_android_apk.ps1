@@ -35,7 +35,8 @@ if (-not (Test-Path $zipalign) -or -not (Test-Path $apksigner)) {
     throw "Android SDK build-tools not found at $AndroidBuildTools. Pass -AndroidBuildTools."
 }
 
-$work = Join-Path $env:TEMP ("balatro_apk_build_" + [Guid]::NewGuid().ToString("N").Substring(0, 8))
+$tempRoot = (Resolve-Path -LiteralPath $env:TEMP).Path
+$work = Join-Path $tempRoot ("balatro_apk_build_" + [Guid]::NewGuid().ToString("N").Substring(0, 8))
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 
 $gameZip = $null
@@ -101,6 +102,9 @@ try {
     }
     $gameZip.Dispose()
 
+    # Refresh the installed Mods when the same version is rebuilt with new files.
+    $bundleFingerprint = (Get-FileHash -LiteralPath $modsZip -Algorithm SHA256).Hash.ToLowerInvariant()
+
     # 3. Patch assets/main.lua to auto-extract bundled Mods on first Android launch
     $mainEntry = $apkZip.GetEntry("assets/main.lua")
     if (-not $mainEntry) { throw "Game archive is missing main.lua" }
@@ -114,7 +118,7 @@ do
     local ok, err = pcall(function()
         if love and love.system and love.system.getOS() == "Android" then
             local marker = "Mods/.bundled_bcoop___COOP_VERSION__"
-            if not love.filesystem.getInfo(marker) or not love.filesystem.getInfo("Mods/BalatroCoop/main.lua") or not love.filesystem.getInfo("Mods/smods/version.lua") then
+            if love.filesystem.read(marker) ~= "__BUNDLE_FINGERPRINT__" or not love.filesystem.getInfo("Mods/BalatroCoop/main.lua") or not love.filesystem.getInfo("Mods/smods/version.lua") then
                 local zip_data = love.filesystem.read("BalatroCoop_Android_Mods.zip")
                 if zip_data then
                     assert(love.filesystem.write("__bundled_mods.zip", zip_data))
@@ -139,7 +143,7 @@ do
                         error("Cannot mount bundled Mods")
                     end
                     love.filesystem.remove("__bundled_mods.zip")
-                    assert(love.filesystem.write(marker, "__COOP_VERSION__"))
+                    assert(love.filesystem.write(marker, "__BUNDLE_FINGERPRINT__"))
                     os.exit(0)
                 end
             end
@@ -148,7 +152,7 @@ do
     if not ok then print("[BalatroAutoMods] " .. tostring(err)) end
 end
 -- END_BALATRO_AUTO_MODS
-'@ -replace "`r`n", "`n" -replace "__COOP_VERSION__", $coopVersion
+'@ -replace "`r`n", "`n" -replace "__COOP_VERSION__", $coopVersion -replace "__BUNDLE_FINGERPRINT__", $bundleFingerprint
 
     $nlIdx = $mainText.IndexOf("`n")
     $newMain = $mainText.Substring(0, $nlIdx + 1) + $autoBlock + "`n" + $mainText.Substring($nlIdx + 1)
@@ -178,5 +182,10 @@ end
 } finally {
     if ($gameZip) { $gameZip.Dispose() }
     if ($apkZip) { $apkZip.Dispose() }
-    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $work) {
+        $resolvedWork = (Resolve-Path -LiteralPath $work).Path
+        if ($resolvedWork -eq $work -and (Split-Path -Parent $resolvedWork) -eq $tempRoot) {
+            Remove-Item -LiteralPath $resolvedWork -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
 }

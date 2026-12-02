@@ -12,8 +12,10 @@ import asyncio
 import logging
 import math
 import re
+import sqlite3
 import time
 import uuid
+from pathlib import Path
 from typing import Any, Dict, Optional
 
 PROTOCOL_VERSION = "BCOOP_3"
@@ -156,6 +158,7 @@ class ClientConn:
         self.closing = False
         self.connected_at = time.monotonic()
         self.key = uuid.uuid4().hex
+        self.checkpoints: set[str] = set()
 
     def send_line(self, msg: str) -> None:
         if self.closing or self.writer.is_closing():
@@ -173,8 +176,38 @@ class ClientConn:
             pass
 
 
+class CheckpointStore:
+    def __init__(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(path)
+        with self.db:
+            self.db.execute("""
+                CREATE TABLE IF NOT EXISTS checkpoints (
+                    run_id TEXT NOT NULL,
+                    checkpoint TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    PRIMARY KEY (run_id, checkpoint)
+                )
+            """)
+
+    def save(self, data: dict) -> None:
+        with self.db:
+            self.db.execute(
+                "INSERT OR IGNORE INTO checkpoints VALUES (?, ?, ?)",
+                (data["run_id"], data["checkpoint"], codec_encode(data)),
+            )
+
+    def get(self, run_id: str, checkpoint: str) -> Optional[dict]:
+        row = self.db.execute(
+            "SELECT payload FROM checkpoints WHERE run_id = ? AND checkpoint = ?",
+            (run_id, checkpoint),
+        ).fetchone()
+        return codec_decode(row[0]) if row else None
+
+
 class CoopRoom:
-    def __init__(self) -> None:
+    def __init__(self, checkpoint_store: Optional[CheckpointStore] = None) -> None:
+        self.checkpoint_store = checkpoint_store
         self.clients: Dict[int, ClientConn] = {}
         self.ban_until: Dict[str, float] = {}
         self.bad_strikes: Dict[str, int] = {}
@@ -187,6 +220,11 @@ class CoopRoom:
         self.run_id = ""
         self.player_keys: Dict[int, str] = {}
         self.checkpoint = ""
+        self.recoverable_checkpoint = ""
+        self.pending_checkpoints: Dict[str, tuple[dict, set[int]]] = {}
+        self.restore: Optional[dict] = None
+        self.solo_bytes = 0
+        self.solo_ended = self.solo_received = False
         self.checkpoint_phase = ""
         self.checkpoint_state: Optional[tuple[int, int, str]] = None
         self.attempts: Dict[int, int] = {}
@@ -300,7 +338,38 @@ class CoopRoom:
         self.checkpoint_state = state
         self.checkpoint = uuid.uuid4().hex
         self.checkpoint_phase = phase
+        self.track_checkpoint()
         self.broadcast(self.encode_session_state("COOP_CHECKPOINT"))
+
+    def track_checkpoint(self) -> None:
+        if not self.checkpoint_store or not self.checkpoint or self.checkpoint == "legacy":
+            return
+        state = {field: getattr(self, field) for field in (
+            "run_id", "checkpoint", "checkpoint_phase", "stake", "seed", "round", "blind_key",
+            "target", "total", "rev", "won", "lost", "settled",
+        )}
+        for field in ("decks", "scores", "hands", "attempts", "stats"):
+            state[field] = getattr(self, field).copy()
+        state["mode"] = "CHECKPOINT"
+        self.pending_checkpoints[self.checkpoint] = (state, set())
+        while len(self.pending_checkpoints) > 4:
+            del self.pending_checkpoints[next(iter(self.pending_checkpoints))]
+
+    def confirm_checkpoint(self, slot: int, run_id: str, checkpoint: str) -> None:
+        if run_id != self.run_id or checkpoint not in self.pending_checkpoints:
+            return
+        state, confirmed = self.pending_checkpoints[checkpoint]
+        confirmed.add(slot)
+        if confirmed == {1, 2}:
+            try:
+                self.checkpoint_store.save(state)
+            except (sqlite3.Error, ValueError):
+                log.exception("Unable to persist shared checkpoint")
+                return
+            del self.pending_checkpoints[checkpoint]
+            if not self.recoverable_checkpoint or checkpoint == self.checkpoint:
+                self.recoverable_checkpoint = checkpoint
+                self.broadcast(f"COOP_CHECKPOINT_CONFIRMED|{run_id}|{checkpoint}")
 
     def finish_room(self, message: str) -> None:
         if self.ended:
@@ -309,6 +378,103 @@ class CoopRoom:
         if self.market:
             self.market["tx"] = None
         self.broadcast(f"ROOM_ENDED|{message}")
+
+    def both_connected(self) -> bool:
+        return all(slot in self.clients and self.clients[slot].verified for slot in (1, 2))
+
+    def select_restore(self, payload: str) -> Optional[dict]:
+        candidates = codec_decode(payload)
+        if not isinstance(candidates, dict) or not 1 <= len(candidates) <= 3:
+            return None
+        for index in range(1, len(candidates) + 1):
+            data = candidates.get(index)
+            if not isinstance(data, dict):
+                continue
+            mode, decks, seed, stake = (data.get(key) for key in ("mode", "decks", "seed", "stake"))
+            if (
+                mode not in ("CHECKPOINT", "LEGACY", "SOLO")
+                or not isinstance(decks, dict)
+                or not all(isinstance(decks.get(i), str) and re.fullmatch(r"b_[A-Za-z0-9_]{1,62}", decks[i]) for i in (1, 2))
+                or not isinstance(seed, str) or not re.fullmatch(r"[A-Za-z0-9]{1,32}", seed)
+                or type(stake) is not int or not 1 <= stake <= 8
+                or data.get("lost")
+            ):
+                continue
+            if mode == "CHECKPOINT":
+                run_id, checkpoint = data.get("run_id"), data.get("checkpoint")
+                if not all(isinstance(token, str) and re.fullmatch(r"[A-Za-z0-9-]{1,80}", token) for token in (run_id, checkpoint)):
+                    continue
+                if not all(f"{run_id}:{checkpoint}" in self.clients[slot].checkpoints for slot in (1, 2)):
+                    continue
+                if self.checkpoint_store:
+                    try:
+                        persisted = self.checkpoint_store.get(run_id, checkpoint)
+                    except sqlite3.Error:
+                        log.exception("Unable to read shared checkpoint")
+                        persisted = None
+                    if persisted:
+                        return persisted
+            elif mode == "SOLO" and decks[1] != decks[2]:
+                continue
+            elif mode == "LEGACY" and (
+                type(data.get("ante")) is not int or type(data.get("native_state")) is not int
+                or not isinstance(data.get("blind_on_deck"), str)
+                or not re.fullmatch(r"[A-Za-z]{0,16}", data["blind_on_deck"])
+            ):
+                continue
+            return data
+        return None
+
+    def restore_state(self, data: dict) -> None:
+        self.restore = data
+        self.stake = data["stake"]
+        self.seed = self.custom_seed = data["seed"]
+        self.decks = {i: data["decks"][i] for i in (1, 2)}
+        self.ready = {1: False, 2: False}
+        for key in ("round", "rev"):
+            value = data.get(key)
+            setattr(self, key, value if type(value) is int and 0 <= value < 10**9 else 0)
+        for key in ("total", "target"):
+            value = data.get(key)
+            setattr(self, key, value if type(value) in (int, float) and 0 <= value < 1e300 else 0)
+        for key in ("scores", "hands", "attempts"):
+            table = data.get(key)
+            values = table if isinstance(table, dict) else {}
+            setattr(self, key, {i: v for i, v in values.items() if i in (1, 2) and type(v) in (int, float) and 0 <= v < 1e300})
+        for key in ("won", "settled"):
+            setattr(self, key, data.get(key) is True)
+        for key in ("blind_key", "checkpoint_phase"):
+            value = data.get(key)
+            setattr(self, key, value if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_:.-]{1,80}", value) else "")
+        if data["mode"] == "CHECKPOINT":
+            self.run_id, self.checkpoint = data["run_id"], data["checkpoint"]
+            self.checkpoint_state = (self.round, self.rev, self.checkpoint_phase)
+        stats = data.get("stats")
+        if isinstance(stats, dict):
+            for key, default in self.stats.items():
+                value = stats.get(key)
+                if type(value) in (int, float) and not isinstance(default, str) and 0 <= value < 1e300:
+                    self.stats[key] = int(value) if type(default) is int else value
+                elif isinstance(value, str) and isinstance(default, str):
+                    self.stats[key] = re.sub(r"[|\r\n]", "/", value)[:80]
+
+    def handle_restore_transfer(self, slot: int, p: list[str], msg: str) -> None:
+        if p[0] == "SOLO_SAVE_CHUNK" and slot == 1 and not self.solo_ended and self.both_connected() and len(p) == 2:
+            chunk = p[1]
+            if len(chunk) <= 20000 and self.solo_bytes + len(chunk) <= 1048576 and re.fullmatch(r"[0-9a-f]+", chunk):
+                self.solo_bytes += len(chunk)
+                self.send(2, msg)
+        elif p[0] == "SOLO_SAVE_END" and slot == 1 and not self.solo_ended and self.solo_bytes > 0:
+            self.solo_ended = True
+            self.send(2, msg)
+        elif p[0] == "SOLO_SAVE_READY" and slot == 2 and self.solo_ended:
+            self.solo_received = True
+            self.broadcast("SOLO_SAVE_READY")
+        elif p[0] == "SOLO_SAVE_FAILED" and slot == 2 and self.solo_ended:
+            self.reset_state()
+            self.broadcast("ROOM_RESTORE|NONE")
+            self.snapshot()
+            self.broadcast("ROOM_ERROR|SOLO_SAVE_UNAVAILABLE")
 
     def snapshot(self) -> None:
         self.broadcast("|".join([
@@ -322,6 +488,16 @@ class CoopRoom:
             "1" if self.started else "0",
         ]))
         self.broadcast("LOBBY_SEED|" + str(self.custom_seed or ""))
+        data = self.restore
+        if data:
+            mode = data["mode"]
+            if mode == "CHECKPOINT":
+                fields = (data["run_id"], data["checkpoint"])
+            elif mode == "SOLO":
+                fields = (self.seed, self.stake, self.decks[1])
+            else:
+                fields = (self.seed, self.stake, self.decks[1], self.decks[2], data["ante"], data["native_state"], data["blind_on_deck"])
+            self.broadcast("|".join(map(str, ("ROOM_RESTORE", mode, *fields))))
 
     def phase_snapshot(self) -> None:
         if self.focus:
@@ -381,10 +557,31 @@ class CoopRoom:
         self.snapshot()
         self.send(slot, self.encode_session_state("REJOIN_STATE"))
         self.send(slot, self.encode_stats())
+        if self.recoverable_checkpoint:
+            self.send(slot, f"COOP_CHECKPOINT_CONFIRMED|{self.run_id}|{self.recoverable_checkpoint}")
         self.phase_snapshot()
         if self.market:
             self.market_snapshot()
-        self.broadcast(f"PEER_REJOINED|{slot}")
+        if self.both_connected():
+            self.broadcast(f"PEER_REJOINED|{slot}")
+        else:
+            self.send(slot, f"PEER_LEFT|{3 - slot}")
+
+    def assign_slot(self, conn: ClientConn, requested: int) -> bool:
+        slot = conn.slot
+        if requested == slot:
+            return True
+        other = self.clients.get(requested)
+        if other and other.verified:
+            return False
+        if other:
+            self.clients[slot] = other
+            other.slot = slot
+        else:
+            del self.clients[slot]
+        self.clients[requested] = conn
+        conn.slot = requested
+        return True
 
     def handle_message(self, slot: int, msg: str) -> None:
         c = self.clients.get(slot)
@@ -402,6 +599,18 @@ class CoopRoom:
                 self.send(slot, "ROOM_ERROR|VERSION_MISMATCH")
                 c.closing = True
                 return
+            if self.started and not self.ended and not self.lost and len(p) >= 8 and p[7] in ("RECOVER:1", "RECOVER:2"):
+                # A cold client cannot resume the unsaved live state. Open a
+                # restore lobby only when nobody is still playing and this
+                # device advertises a confirmed checkpoint for this run.
+                if self.recoverable_checkpoint:
+                    key = f"{self.run_id}:{self.recoverable_checkpoint}"
+                    if key in p[3][:400].split(","):
+                        if any(peer.verified for peer in self.clients.values()):
+                            self.send(slot, "ROOM_ERROR|Your partner is still in the run. Ask them to recover from the shared checkpoint.")
+                            c.closing = True
+                            return
+                        self.reset_state()
             if not self.started and len(p) >= 5 and p[4]:
                 self.send(slot, "ROOM_ENDED|This co-op room has ended.")
                 c.closing = True
@@ -416,21 +625,20 @@ class CoopRoom:
                     self.send(slot, "ROOM_ERROR|ROOM_FULL")
                     c.closing = True
                     return
-                other = self.clients.get(requested)
-                if other is not c and other and other.verified:
+                if not self.assign_slot(c, requested):
                     self.send(slot, "ROOM_ERROR|ROOM_FULL")
                     c.closing = True
                     return
-                if requested != slot:
-                    if other:
-                        self.clients[slot] = other
-                        other.slot = slot
-                    else:
-                        del self.clients[slot]
-                    slot = c.slot = requested
-                    self.clients[slot] = c
+                slot = c.slot
                 c.key = self.player_keys[slot]
+            elif len(p) >= 8 and p[7] in ("RECOVER:1", "RECOVER:2"):
+                if not self.assign_slot(c, int(p[7][-1])):
+                    self.send(slot, "ROOM_ERROR|ROOM_FULL")
+                    c.closing = True
+                    return
+                slot = c.slot
             c.verified = True
+            c.checkpoints = set(p[3][:400].split(",")) if len(p) >= 4 else set()
             self.send(slot, f"PLAYER_SLOT|{slot}")
             self.send(slot, f"ROOM_KEY|{c.key}")
             self.send(slot, f"COOP_PROTOCOL|{PROTOCOL_VERSION}")
@@ -448,19 +656,35 @@ class CoopRoom:
             self.send(slot, f"COOP_PONG|{p[1] if len(p) > 1 else ''}")
             return
 
-        if k == "LOBBY_SEED" and slot == 1 and not self.started:
+        if k == "LOBBY_LOAD" and slot == 1 and not self.started and not self.restore and len(p) == 2:
+            if not self.both_connected():
+                self.send(slot, "ROOM_ERROR|Join with both players before choosing a save.")
+                return
+            data = self.select_restore(p[1])
+            if not data:
+                self.send(slot, "ROOM_ERROR|CHECKPOINT_MISMATCH")
+                return
+            self.restore_state(data)
+            self.snapshot()
+            return
+
+        if not self.started and self.restore and self.restore["mode"] == "SOLO" and k.startswith("SOLO_SAVE_"):
+            self.handle_restore_transfer(slot, p, msg)
+            return
+
+        if k == "LOBBY_SEED" and slot == 1 and not self.started and not self.restore:
             raw = p[1] if len(p) > 1 else ""
             self.custom_seed = re.sub(r"[^A-Z0-9]", "", raw.upper())[:16]
             self.snapshot()
             return
 
-        if k == "LOBBY_DECK" and not self.started and len(p) >= 2 and re.fullmatch(r"b_[A-Za-z0-9_]+", p[1]):
+        if k == "LOBBY_DECK" and not self.started and not self.restore and len(p) >= 2 and re.fullmatch(r"b_[A-Za-z0-9_]+", p[1]):
             self.decks[slot] = p[1]
             self.ready[slot] = False
             self.snapshot()
             return
 
-        if k == "LOBBY_STAKE" and slot == 1 and not self.started and len(p) >= 2:
+        if k == "LOBBY_STAKE" and slot == 1 and not self.started and not self.restore and len(p) >= 2:
             try:
                 n = int(p[1])
                 if 1 <= n <= 8:
@@ -472,6 +696,13 @@ class CoopRoom:
             return
 
         if k == "LOBBY_READY" and not self.started and len(p) >= 2:
+            if p[1] == "1" and self.restore:
+                mode = self.restore["mode"]
+                if p[2:] != ["MATCH"] or (
+                    mode == "CHECKPOINT" and f"{self.run_id}:{self.checkpoint}" not in c.checkpoints
+                ) or (mode == "SOLO" and not self.solo_received):
+                    self.send(slot, "ROOM_ERROR|CHECKPOINT_MISMATCH")
+                    return
             self.ready[slot] = (p[1] == "1")
             self.snapshot()
             return
@@ -482,8 +713,19 @@ class CoopRoom:
                 self.send(slot, "ROOM_ERROR|Both players must be ready")
                 return
             self.started = True
-            self.run_id = uuid.uuid4().hex
+            self.run_id = self.run_id or uuid.uuid4().hex
             self.player_keys = {id: client.key for id, client in self.clients.items()}
+            if self.restore:
+                mode = self.restore["mode"]
+                if mode == "LEGACY":
+                    self.checkpoint = "legacy"
+                elif mode == "SOLO":
+                    self.checkpoint, self.checkpoint_phase = "import", "IMPORT"
+                self.restore = None
+                self.track_checkpoint()
+                self.broadcast(self.encode_stats())
+                self.broadcast(self.encode_session_state("LOBBY_RESUME"))
+                return
             self.seed = self.custom_seed if self.custom_seed else str(int(time.time() * 1000) % 100000000)
             self.stats = {
                 "p1_total": 0.0, "p2_total": 0.0, "p1_hands": 0, "p2_hands": 0,
@@ -496,6 +738,17 @@ class CoopRoom:
             return
 
         if not self.started:
+            return
+
+        if k == "COOP_CHECKPOINT_SAVED" and len(p) == 3:
+            self.confirm_checkpoint(slot, p[1], p[2])
+            return
+
+        if k == "COOP_RECOVER" and not self.lost and p[1:] == [self.run_id]:
+            if self.recoverable_checkpoint:
+                self.finish_room("Resume from the last shared checkpoint.")
+            else:
+                self.send(slot, "ROOM_ERROR|CHECKPOINT_MISMATCH")
             return
 
         if k == "COOP_LEAVE" and not self.lost and p[1:] == [self.run_id]:
@@ -586,7 +839,7 @@ class CoopRoom:
                 self.blindready = self.pending_blind_ready.pop(ctx, {})
                 self.blindcommit = None
                 if (
-                    2 in self.clients
+                    self.both_connected()
                     and self.blindready.get(1)
                     and self.blindready.get(1) != "NONE"
                     and self.blindready.get(1) == self.blindready.get(2)
@@ -612,19 +865,24 @@ class CoopRoom:
                 return
             if not self.blindcommit:
                 self.blindready[slot] = choice
-                if 2 in self.clients and choice != "NONE" and self.blindready.get(1) == self.blindready.get(2):
+                if self.both_connected() and choice != "NONE" and self.blindready.get(1) == self.blindready.get(2):
                     self.blindcommit = choice
             self.phase_snapshot()
             return
 
         if k == "READY" and len(p) >= 4 and p[1] == "SHOP" and p[2].isdigit() and int(p[2]) == self.round:
-            if p[3] not in ("NEXT", "NONE") or self.market and self.market.get("tx"):
+            if p[3] not in ("NEXT", "NONE"):
                 return
             if self.shopready is None:
                 self.shopready = {}
+            if p[3] == "NEXT" and self.market and (
+                self.market.get("tx") or not all(self.market["present"].get(id) for id in (1, 2))
+            ):
+                self.phase_snapshot()
+                return
             if not self.shopcommit:
                 self.shopready[slot] = p[3]
-                if 2 in self.clients and self.shopready.get(1) == "NEXT" and self.shopready.get(2) == "NEXT":
+                if self.both_connected() and self.shopready.get(1) == "NEXT" and self.shopready.get(2) == "NEXT":
                     self.shopcommit = True
             self.phase_snapshot()
             return
@@ -671,7 +929,7 @@ class CoopRoom:
         if k == "ROUND_ANIM_DONE" and len(p) >= 3 and p[1].isdigit() and p[2].isdigit():
             if int(p[1]) == self.round and int(p[2]) == self.rev and self.won:
                 self.done[slot] = True
-                if 2 in self.clients and self.done.get(1) and self.done.get(2) and not self.settled:
+                if self.both_connected() and self.done.get(1) and self.done.get(2) and not self.settled:
                     self.settled = True
                     s1, s2 = self.scores.get(1, 0.0), self.scores.get(2, 0.0)
                     if s1 != s2:
@@ -749,7 +1007,7 @@ class CoopRoom:
                 self.send(slot, "MARKET_ERROR|Stock changed; try again")
                 self.market_snapshot()
                 return
-            if not m["present"].get(slot) or 2 not in self.clients:
+            if not m["present"].get(slot) or not self.both_connected():
                 self.send(slot, "MARKET_ERROR|Buyer must be in the shop")
                 return
             kind = p[3]
@@ -768,6 +1026,8 @@ class CoopRoom:
                 if isinstance(save_tbl, dict) and "cost" in save_tbl:
                     cost = float(save_tbl["cost"])
             m["seq"] += 1
+            self.shopready = {}
+            self.phase_snapshot()
             m["tx"] = {
                 "id": m["seq"],
                 "kind": kind,
@@ -897,11 +1157,16 @@ class CoopRoom:
                 del self.clients[slot]
                 log.info("P%d (%s) disconnected", slot, ip)
                 self.ready = {1: False, 2: False}
-                self.done = {}
-                self.blindready = {}
-                self.blindcommit = None
-                self.shopready = None
-                self.shopcommit = False
+                self.pending_blind_ready.clear()
+                if not self.blindcommit:
+                    self.blindready = {}
+                if not self.shopcommit:
+                    self.shopready = None
+                if self.market:
+                    self.market["present"][slot] = False
+                if not self.started and self.restore and self.restore["mode"] == "SOLO":
+                    self.reset_state()
+                    self.broadcast("ROOM_RESTORE|NONE")
                 if self.clients:
                     self.broadcast(f"PEER_LEFT|{slot}")
                     self.snapshot()
@@ -925,9 +1190,10 @@ async def main() -> None:
     parser = argparse.ArgumentParser(description="BalatroCoop Dedicated Private Server")
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=47291)
+    parser.add_argument("--checkpoint-file", type=Path, default=Path("balatro-coop-checkpoints.sqlite3"))
     args = parser.parse_args()
 
-    room = CoopRoom()
+    room = CoopRoom(CheckpointStore(args.checkpoint_file))
     server = await asyncio.start_server(room.handle_client, args.host, args.port)
     log.info("BalatroCoop private server listening on %s:%d (protocol=%s)", args.host, args.port, PROTOCOL_VERSION)
     asyncio.create_task(room.housekeeping())

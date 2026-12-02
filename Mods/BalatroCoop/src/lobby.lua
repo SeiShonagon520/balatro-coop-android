@@ -49,6 +49,7 @@ return function(C)
     function C.leave_room()
         local room = C.state.room
         if room.tcp and room.lobby_launch and not room.session_ended then
+            C.update_coop_checkpoint(true)
             C.send_message("COOP_LEAVE|" .. room.lobby_launch.run_id)
             C.flush_outgoing()
         end
@@ -94,7 +95,10 @@ return function(C)
         room.pending_checkpoint = nil
         room.checkpoint_write_ok = nil
         room.last_checkpoint = nil
+        room.cloud_checkpoint = nil
+        room.recovery_slot = nil
         room.restore_offer = nil
+        C.clear_solo_transfer()
         room.session_ended = nil
         room.reconnect_key = nil
         room.result_definition = nil
@@ -115,6 +119,12 @@ return function(C)
         C.state.game.pending_shared_loss = false
         C.state.game.pending_host_run_sync = nil
         C.state.game.pending_action = nil
+        C.state.game.committed_blind_context = nil
+        C.state.game.committed_shop_round = nil
+        C.state.game.shop_ready_round = nil
+        C.state.game.blind_ready_context = nil
+        C.state.game.last_host_focus_signature = nil
+        C.state.game.animation_idle_since = nil
         C.state.room.lobby.ready = { false, false }
         C.state.room.lobby.seed = ""
         C.state.room.lobby.seed_display = ""
@@ -195,14 +205,19 @@ return function(C)
         local function address_panel(hosting)
             if lan.selected then
                 if hosting then
-                    nodes[#nodes + 1] = row_text("Give this IP to the other player:", 0.32)
-                    nodes[#nodes + 1] = row_text(lan.selected, 0.5)
-                    nodes[#nodes + 1] = row_text("TCP " .. C.runtime.port, 0.3)
+                    nodes[#nodes + 1] = {
+                        n = G.UIT.R, config = { align = "cm", padding = 0.05 }, nodes = {
+                            { n = G.UIT.T, config = { text = lan.selected .. ":" .. C.runtime.port,
+                                scale = 0.35, colour = G.C.UI.TEXT_LIGHT } },
+                            UIBox_button({ label = { tr("Copy IP") }, button = "coop_copy_ip",
+                                minw = 1.8, minh = 0.42, scale = 0.28, colour = G.C.BLUE, col = true }),
+                        },
+                    }
                 else
                     nodes[#nodes + 1] = row_text("Your LAN IP: " .. lan.selected, 0.35)
                     nodes[#nodes + 1] = row_text("If you create a room, the other player enters this IP.", 0.23)
                 end
-                button("Copy IP", "coop_copy_ip")
+                if not hosting then button("Copy IP", "coop_copy_ip") end
             else
                 nodes[#nodes + 1] = row_text("Your LAN IP: " .. (#lan.entries > 0 and "choose an address" or "not detected"), 0.32)
                 if hosting then nodes[#nodes + 1] = row_text("TCP " .. C.runtime.port, 0.3) end
@@ -218,6 +233,9 @@ return function(C)
         if not healthy then
             nodes[#nodes + 1] = row_text("Co-op unavailable. Open Environment check to resolve dependencies.", 0.23)
         elseif C.state.room.session_ended then
+            if not C.state.room.room_server and #l.ip > 0 then
+                button("Return to the private server lobby", "coop_recover_lobby", G.C.GREEN)
+            end
             button("Leave room", "coop_leave", G.C.GREY)
         elseif C.state.room.connecting then
             button("Cancel connection", "coop_cancel_connect", G.C.GREY)
@@ -297,6 +315,19 @@ return function(C)
                     nodes[#nodes + 1] = row_text("Legacy saves may be out of sync.", 0.25)
                     nodes[#nodes + 1] = row_text("Confirm both saves before pressing Ready.", 0.25)
                 end
+                if offer and offer[2] == "SOLO" then
+                    nodes[#nodes + 1] = row_text("Both players start with a copy of the solo save.", 0.25)
+                end
+                if not offer and C.state.room.player_id == 1 then
+                    nodes[#nodes + 1] = {
+                        n = G.UIT.R, config = { align = "cm", padding = 0.05 }, nodes = {
+                            UIBox_button({ label = { tr("Resume co-op save") }, button = "coop_offer_resume",
+                                minw = 3.7, minh = 0.5, scale = 0.31, colour = G.C.ORANGE, col = true }),
+                            UIBox_button({ label = { tr("Import solo save") }, button = "coop_offer_solo",
+                                minw = 3.7, minh = 0.5, scale = 0.31, colour = G.C.ORANGE, col = true }),
+                        },
+                    }
+                end
                 if not offer then
                     local keys, names = C.deck_options()
                     C.state.room.deck_keys = keys
@@ -354,13 +385,20 @@ return function(C)
                     nodes[#nodes + 1] = bound_text("difficulty")
                     nodes[#nodes + 1] = bound_text("seed_display")
                 end
-                button("Ready / Cancel ready", "coop_ready", G.C.GREEN)
-                if C.state.room.player_id == 1 then
-                    local start_lbl = offer and "Resume together" or "Start together"
-                    button(start_lbl, "coop_launch", G.C.RED)
+                if offer and offer[2] == "SOLO" and not C.state.room.solo_confirmed then
+                    nodes[#nodes + 1] = row_text("Copying the solo save to your partner...", 0.28)
+                else
+                    button("Ready / Cancel ready", "coop_ready", G.C.GREEN)
+                    if C.state.room.player_id == 1 then
+                        local start_lbl = offer and "Resume together" or "Start together"
+                        button(start_lbl, "coop_launch", G.C.RED)
+                    end
                 end
             else
                 button("Check co-op save", "coop_save", G.C.GREEN)
+                if not C.state.room.room_server and C.state.room.cloud_checkpoint then
+                    button("Recover from a shared checkpoint", "coop_recover", G.C.ORANGE)
+                end
             end
             button("Leave room", "coop_leave", G.C.GREY)
         end
@@ -779,10 +817,39 @@ return function(C)
             end
             C.show_lobby()
         end
+        G.FUNCS.coop_offer_resume = function() C.send_restore_offer(false) end
+        G.FUNCS.coop_offer_solo = function() C.send_restore_offer(true) end
         G.FUNCS.coop_create_resume = function() create_resume(false) end
         G.FUNCS.coop_confirm_legacy = function() create_resume(true) end
         G.FUNCS.coop_join = function()
             C.leave_room()
+            local room = C.state.room
+            room.recovery_slot = C.cloud_recovery_slot(room.lobby.ip)
+            C.connect_room(room.lobby.ip)
+            C.show_lobby()
+        end
+        G.FUNCS.coop_recover = function()
+            G.FUNCS.overlay_menu({ definition = create_UIBox_generic_options({
+                back_func = "coop_lobby", contents = {
+                    row_text("Progress since the shared checkpoint will be lost.", 0.3),
+                    UIBox_button({
+                        label = { tr("Confirm recovery") }, button = "coop_confirm_recovery",
+                        minw = 4, minh = 0.5, colour = G.C.ORANGE,
+                    }),
+                },
+            }) })
+        end
+        G.FUNCS.coop_confirm_recovery = function()
+            local room = C.state.room
+            if room.cloud_checkpoint and room.lobby_launch then
+                C.send_message("COOP_RECOVER|" .. room.lobby_launch.run_id)
+            end
+        end
+        G.FUNCS.coop_recover_lobby = function()
+            local room = C.state.room
+            local slot = room.lobby_launch and room.lobby_launch.player_id or room.recovery_slot or room.player_id
+            C.leave_room()
+            room.recovery_slot = slot
             C.connect_room(C.state.room.lobby.ip)
             C.show_lobby()
         end
@@ -904,6 +971,7 @@ return function(C)
         local l = C.state.room.lobby
         if k == "ROOM_ERROR" then
             C.connection_error(p[2] or "NETWORK_ERROR")
+            if not C.state.room.restore_offer then C.clear_solo_transfer() end
             if p[2] == "PROTOCOL_MISMATCH" or p[2] == "VERSION_MISMATCH" or p[2] == "ROOM_FULL" then
                 C.disconnect_transport()
             end
@@ -914,11 +982,18 @@ return function(C)
             return true
         end
         if k == "ROOM_KEY" then
+            C.state.room.recovery_slot = nil
             C.state.room.reconnect_key = p[2]
             return true
         end
         if k == "ROOM_RESTORE" then
-            C.state.room.restore_offer = p
+            if p[2] == "NONE" then
+                C.state.room.restore_offer = nil
+                C.clear_solo_transfer()
+            else
+                C.state.room.restore_offer = p
+                C.state.room.connection_error = nil
+            end
             C.state.ui.refresh_lobby = true
             return true
         end
@@ -963,6 +1038,14 @@ return function(C)
             local s = tostring(p[2] or "")
             l.seed = s
             l.seed_display = tr("Shared Seed") .. ": " .. (#s > 0 and s or tr("Random Seed"))
+            return true
+        end
+        if k == "COOP_CHECKPOINT_CONFIRMED" then
+            local room = C.state.room
+            if room.lobby_launch and room.lobby_launch.run_id == p[2] and C.keep_cloud_checkpoint(p[2], p[3]) then
+                room.cloud_checkpoint = p[3]
+                C.state.ui.refresh_lobby = true
+            end
             return true
         end
         if k == "COOP_CHECKPOINT" then
@@ -1070,7 +1153,7 @@ return function(C)
 
     C.protocol.register(
         "client",
-        { "COOP_PONG", "COOP_CHECKPOINT", "ROOM_RESTORE", "ROOM_ENDED", "PLAYER_SLOT", "ROOM_KEY", "LOBBY_LAUNCH", "LOBBY_RESUME", "LOBBY_SEED", "LOBBY_STATE", "PEER_LEFT", "PEER_REJOINED", "PLAYER_META", "REJOIN_STATE", "ROOM_ERROR" },
+        { "COOP_PONG", "COOP_CHECKPOINT", "COOP_CHECKPOINT_CONFIRMED", "ROOM_RESTORE", "ROOM_ENDED", "PLAYER_SLOT", "ROOM_KEY", "LOBBY_LAUNCH", "LOBBY_RESUME", "LOBBY_SEED", "LOBBY_STATE", "PEER_LEFT", "PEER_REJOINED", "PLAYER_META", "REJOIN_STATE", "ROOM_ERROR" },
         handle
     )
 end

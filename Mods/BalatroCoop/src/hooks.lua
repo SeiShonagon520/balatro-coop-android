@@ -47,6 +47,7 @@ return function(C)
         C.update_lobby_network()
         C.install_action_hooks()
         C.poll_network()
+        C.update_solo_transfer()
         if
             C.state.room.server_protocol == C.PROTOCOL_VERSION
             and C.state.room.tcp
@@ -63,6 +64,7 @@ return function(C)
             C.refresh_ready_context()
             C.install_ready_markers()
             C.keep_ready_buttons_clickable()
+            C.update_coop_checkpoint()
             C.update_ready_commit()
             C.update_host_blind_sync()
             C.update_host_phase_sync()
@@ -76,7 +78,6 @@ return function(C)
         S.install()
         S.update()
         N.update()
-        C.update_coop_checkpoint()
         return result
     end
 

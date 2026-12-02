@@ -7,6 +7,7 @@ return function(C)
         HOST_UNREACHABLE = "Host unreachable: ask the Host to create a room and check the IP, port and tunnel.",
         ROOM_FULL = "Room full or already playing: ask the Host to create a fresh room.",
         CHECKPOINT_MISMATCH = "No matching co-op checkpoint on this device.",
+        SOLO_SAVE_UNAVAILABLE = "Solo save is missing, incompatible, or too large to copy.",
         NETWORK_ERROR = "Network/dependency error: open Environment check for help.",
         DISCONNECTED = "Connection lost: leave the room and create a new room.",
     }

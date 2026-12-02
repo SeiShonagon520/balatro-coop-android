@@ -139,7 +139,7 @@ return function(C)
                     self:market_snapshot()
                     return
                 end
-                if not m.present[id] or not self.clients[2] then
+                if not m.present[id] or not self:both_connected() then
                     reject("Buyer must be in the shop")
                     return
                 end
@@ -159,6 +159,8 @@ return function(C)
                     cost = item.save.cost
                 end
                 m.seq = m.seq + 1
+                self.shopready = {}
+                self:phase_snapshot()
                 m.tx = {
                     id = m.seq,
                     kind = kind,

@@ -2,11 +2,13 @@ return function(C)
     local S = C.state.market
     local finite = C.protocol.finite
 
-    function S.encode(value)
+    function S.encode(value, save_transfer)
         local count = 0
+        local max_bytes, max_values = 29000, 18000
+        if save_transfer then max_bytes, max_values = 524288, 240000 end
         local function pack(v, depth)
             count = count + 1
-            assert(depth < 18 and count < 18000, "Shop data is too large")
+            assert(depth < 18 and count < max_values, "Co-op data is too large")
             local typ = type(v)
             if typ == "nil" then
                 return "z"
@@ -33,15 +35,17 @@ return function(C)
             return "a" .. n .. ":" .. table.concat(parts)
         end
         local raw = pack(value, 0)
-        assert(#raw <= 29000, "Shop snapshot exceeds network limit")
+        assert(#raw <= max_bytes, "Co-op snapshot exceeds network limit")
         return (
             raw:gsub(".", function(c)
                 return string.format("%02x", string.byte(c))
             end)
         )
     end
-    function S.decode(hex)
-        if type(hex) ~= "string" or #hex > 58000 or #hex % 2 ~= 0 or hex:find("[^%da-f]") then
+    function S.decode(hex, save_transfer)
+        local max_bytes, max_values = 29000, 18000
+        if save_transfer then max_bytes, max_values = 524288, 240000 end
+        if type(hex) ~= "string" or #hex > max_bytes * 2 or #hex % 2 ~= 0 or hex:find("[^%da-f]") then
             return nil
         end
         local raw = hex:gsub("..", function(h)
@@ -50,7 +54,7 @@ return function(C)
         local pos, count = 1, 0
         local function unpack_value(depth)
             count = count + 1
-            assert(depth < 18 and count < 18000)
+            assert(depth < 18 and count < max_values)
             local tag = raw:sub(pos, pos)
             pos = pos + 1
             if tag == "z" then
@@ -66,7 +70,7 @@ return function(C)
             assert(number:match("^%d+$"))
             local n = tonumber(number)
             pos = stop + 1
-            assert(n <= 29000)
+            assert(n <= max_bytes)
             if tag == "s" or tag == "n" then
                 assert(pos + n - 1 <= #raw)
                 local v = raw:sub(pos, pos + n - 1)

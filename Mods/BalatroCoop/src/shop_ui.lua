@@ -26,9 +26,10 @@ return function(C)
         ["CANCEL READY"] = "取消准备",
         ["NEXT ROUND"] = "下一回合",
         ["USE"] = "使用",
+        ["Drop to sell"] = "拖到此处出售",
         ["ETERNAL"] = "永恒",
         ["Select a card to inspect or buy"] = "点击商品查看详情或购买",
-        ["Click your cards above to sell, use or reorder"] = "点击上方自己的牌，可出售、使用或调整顺序",
+        ["Click your cards above to sell, use or reorder"] = "点击自己的牌可出售或使用，也可拖动出售或调整顺序",
         ["Shared stock / personal money / vouchers benefit both players"] = "库存共享，资金独立；优惠券购买后双方生效",
         ["Preparing shared shop..."] = "正在准备共享商店……",
         ["Waiting for both players..."] = "等待双方进入商店……",
@@ -878,6 +879,44 @@ return function(C)
         end
         return m
     end
+    local function busy()
+        return S.tx or S.request_pending or not S.epoch or not S.idle()
+    end
+
+    local function contains(rect, x, y)
+        return x >= rect.x and x < rect.x + rect.w and y >= rect.y and y < rect.y + rect.h
+    end
+
+    local function moved(drag, x, y)
+        return math.abs(x - drag.x) + math.abs(y - drag.y) > 8
+    end
+
+    local function sell_zone(drag, width, height)
+        if drag.card.coop_owner ~= C.state.room.player_id or busy() then return end
+        local card = S.owned(drag.card.coop_real_id)
+        if S.can_sell_owned(card) then
+            return { x = width - 194, y = height * 0.44, w = 172, h = 92 }, card
+        end
+    end
+
+    local function draw_sell_zone(rect, card, over)
+        local lg = love.graphics
+        local color = G.C.RED
+        lg.push("all")
+        lg.setColor(color[1], color[2], color[3], over and 1 or 0.82)
+        lg.rectangle("fill", rect.x, rect.y, rect.w, rect.h, 10, 10)
+        lg.setColor(1, 1, 1, over and 1 or 0.82)
+        lg.setLineWidth(over and 3 or 2)
+        lg.rectangle("line", rect.x, rect.y, rect.w, rect.h, 10, 10)
+        local font = G.LANG and G.LANG.font and G.LANG.font.FONT or lg.getFont()
+        lg.setFont(font)
+        local text = S.ui_text("Drop to sell")
+        local size = math.min(24 / font:getHeight(), (rect.w - 14) / math.max(font:getWidth(text), 1))
+        lg.printf(text, rect.x, rect.y + 17, rect.w / size, "center", 0, size, size)
+        lg.printf("$" .. tostring(card.sell_cost), rect.x, rect.y + 49, rect.w / size, "center", 0, size, size)
+        lg.pop()
+    end
+
     function N.draw_drag()
         local drag = N.drag
         if not drag or not drag.moved or drag.card.removed then
@@ -932,9 +971,9 @@ return function(C)
         lg.translate(ox, oy)
         lg.scale(scale)
         N.hits = {}
+        local mx, my = S.pointer(love.mouse.getPosition())
         if N.drag then
-            local mx, my = S.pointer(love.mouse.getPosition())
-            N.drag.moved = N.drag.moved or math.abs(mx - N.drag.x) + math.abs(my - N.drag.y) > 8
+            N.drag.moved = N.drag.moved or moved(N.drag, mx, my)
         end
         N.draw_box(
             N.huds[C.state.room.player_id],
@@ -957,12 +996,15 @@ return function(C)
             )
         end
         N.draw_box(N.status, { x = 300, y = height - 23, w = width - 314, h = 21 })
+        if N.drag and N.drag.moved then
+            local zone, card = sell_zone(N.drag, width, height)
+            if zone then draw_sell_zone(zone, card, contains(zone, mx, my)) end
+        end
         N.draw_drag()
-        local mx, my = S.pointer(love.mouse.getPosition())
         local hovered
         for i = #N.hits, 1, -1 do
             local hit = N.hits[i]
-            if mx >= hit.x and mx < hit.x + hit.w and my >= hit.y and my < hit.y + hit.h then
+            if not (N.drag and N.drag.moved) and contains(hit, mx, my) then
                 hovered = hit
                 break
             end
@@ -997,9 +1039,6 @@ return function(C)
         end
         N.draw_cursor("SHOP", true)
         lg.pop()
-    end
-    local function busy()
-        return S.tx or S.request_pending or not S.epoch or not S.idle()
     end
     function S.click(x, y, button)
         if button ~= 1 or not N.scene then
@@ -1098,9 +1137,15 @@ return function(C)
     function N.release_drag(x, y, button)
         local drag = N.drag
         N.drag = nil
-        if drag and button == 1 and S.visible() and not busy() then
+        if drag and button == 1 and S.visible() and not G.OVERLAY_MENU and not busy() then
             local px, py = S.pointer(x, y)
-            if math.abs(px - drag.x) + math.abs(py - drag.y) > 10 then
+            if drag.moved or moved(drag, px, py) then
+                local _, _, _, width, height = S.viewport(love.graphics.getDimensions())
+                local zone = sell_zone(drag, width, height)
+                if zone and contains(zone, px, py) then
+                    S.request("SELL", drag.card.coop_real_id, 0)
+                    return
+                end
                 for _, hit in ipairs(N.hits or {}) do
                     local target = hit.card
                     if

@@ -13,6 +13,7 @@ local modules = {
     "codec",
     "stats",
     "server",
+    "restore",
     "network",
     "round_ui",
     "round",

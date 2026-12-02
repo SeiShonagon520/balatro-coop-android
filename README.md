@@ -1,151 +1,78 @@
 <div align="center">
 
-# 🃏 Balatro Co-op · Android Port
+# Balatro Co-op · 小丑牌安卓双人联机
 
-### 《小丑牌》安卓免 Root Mod 与双人合作联机移植版
+**手机和电脑一起打盲注，共享商店，断线后还能从共同存档继续。**
 
-<p>
-  <img src="https://img.shields.io/badge/Platform-Android%20%7C%20Windows-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Platform"/>
-  <img src="https://img.shields.io/badge/Balatro-1.0.1o--FULL-E63946?style=for-the-badge" alt="Balatro"/>
-  <img src="https://img.shields.io/badge/Steamodded-26.829.0-457B9D?style=for-the-badge" alt="Steamodded"/>
-  <img src="https://img.shields.io/badge/Lovely-0.10.0-FF6B6B?style=for-the-badge" alt="Lovely"/>
-  <img src="https://img.shields.io/badge/Protocol-BCOOP__2-F4A261?style=for-the-badge" alt="Protocol"/>
-</p>
+[![下载 Android APK](https://img.shields.io/badge/下载-Android_APK-238636?style=for-the-badge&logo=android&logoColor=white)](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Android.apk)
+[![下载 Mod](https://img.shields.io/badge/下载-Mod_更新包-1f6feb?style=for-the-badge)](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Mod.zip)
+[![版本 v0.3.0](https://img.shields.io/badge/版本-v0.3.0-8957e5?style=for-the-badge)](https://github.com/SeiShonagon520/balatro-coop-android/releases/tag/v0.3.0)
 
-<p>
-  <b>简体中文</b> &nbsp;|&nbsp; <a href="README_EN.md">English</a>
-</p>
+简体中文 · [English](README_EN.md)
 
-<p>
-  在完整保留 PC 端 <code>BalatroCoop 0.2.2</code> 全部合作玩法与 <code>BCOOP_2</code> 协议的基础上，深度适配 <b>Android 手机端</b>。<br/>
-  支持 <b>手机 ↔ 手机</b>、<b>手机 ↔ PC</b> 跨平台联机，免 Root 单 APK 自动释放 Mod，内置中文界面、触屏小键盘、后台断线自动重连、联机存档与 MVP 战绩榜。
-</p>
-
-<br/>
-
-<img src="docs/images/01-main-menu.png" alt="Balatro Co-op Android 主界面" width="88%"/>
+<img src="docs/images/01-main-menu.png" alt="小丑牌安卓游戏主菜单，包含双人联机入口" width="860">
 
 </div>
 
----
+## 下载和安装
+
+| 你想做什么 | 使用哪个文件 |
+| --- | --- |
+| 在安卓手机上全新安装 | **Android APK**。免 Root。首次启动会释放 Mod，自动退出后再打开一次。 |
+| 更新旧版，或让 PC 加入联机 | **Mod 更新包**。先备份存档，退出游戏，再替换游戏 `Mods/BalatroCoop` 文件夹。PC 需安装 Steamodded 和 Lovely。 |
 
 > [!IMPORTANT]
-> **版权与合规声明**：本公开仓库**仅包含开源 Mod 移植源码、一键构建脚本与图文教程**，**不包含**任何商业游戏《Balatro》本体文件或编译后的 APK。请使用你合法购买的正版 PC 版 `Balatro (1.0.1o-FULL)` 自行打包体验，支持正版！
+> **保留旧版和存档。** 此发行版使用新签名，签名不同的旧整合包无法直接覆盖。能访问原游戏 `Mods` 文件夹时，优先使用 Mod 更新包；需要全新安装时，先备份原存档。
+>
+> 整合 APK 已在 **4 KB 页大小**的安卓模拟器验证。底包原生库在 **16 KB** 测试环境启动失败。
 
----
+**版本配置**：Balatro `1.0.1o-FULL` · BalatroCoop `0.3.0` · Steamodded `26.829.0` · Lovely `0.10.0`（安卓）。联机双方和独立房间服均需使用 **`BCOOP_3`**。
 
-## ✨ 核心特性一览
+## 双人合作怎么玩
 
-| 特性 | 说明 |
-| :--- | :--- |
-| 🚀 **真正免 Root · 单 APK 自动释放** | 构建脚本将 `Steamodded` + `BalatroCoop` 内置进 APK，首次启动通过 `love.filesystem` 自动解压到应用私有目录，彻底绕过 Android 14~16 权限锁死与国产 ROM 隐藏 SAF 入口问题 |
-| 🤝 **跨平台双人合作（手机 ↔ 手机 / PC）** | 完整兼容 `BCOOP_2` 协议：双人共享大商店、独立资金、优惠券双方生效、盲注分数实时合并，支持 Wi-Fi / 手机热点 / Tailscale / ZeroTier |
-| ⌨️ **内置 3×4 触屏数字小键盘** | 解决 PC 版小丑牌在安卓触屏下无法弹出系统键盘的痛点，自带大按钮 `0-9`、`.`、`:`、`粘贴`、`删除`、`清空` + 直接加入房间 |
-| 🔄 **后台断线静默自动重连** | 内置 `COOP_PING/PONG` 心跳保活与前后台切换监听；切后台或网络波动断连后静默自动重试（每 2 秒一次，最多 30 秒），顶部悬浮进度条提示，重连成功无缝续玩 |
-| 💾 **联机存档与读档续玩** | 选盲注和盲注结算时自动记录共享检查点。两端检查点一致即可通过「读取存档建房」继续，单机存档单独保存 |
-| 🎲 **自定义共享种子** | 房主在房间内可直接输入/粘贴自定义种子（留空随机），实时同步给队友，双人同种开局 |
-| 🏆 **战绩与收藏** | 结算页可打开双方战绩，联机大厅可查历史。随机和自定义种子联机都累计原版统计、解锁与收藏进度 |
-| 🌐 **中英双语自适应 UI** | 随游戏语言自动切换全中文 / 英文操作界面（大厅、环境检测、数字键盘、暂停菜单、战绩榜、错误提示全覆盖） |
-| 🛠️ **修复提前准备被吞 Bug** | 服务端新增早到 `READY|BLIND` 上下文缓存与商店 `shopready` 保护，彻底解决先点准备被重置的竞态问题 |
-
----
-
-## 📸 实机与模拟器界面预览
+1. 同一 Wi-Fi 或手机热点下，P1 在主菜单选「双人联机 → 创建房间」，把显示的地址发给 P2。
+2. P2 用触屏小键盘输入地址，或粘贴地址后点「加入房间」。使用自己部署的房间服时，双方都加入该服务器地址。
+3. 双方选好牌组并准备，P1 点「共同开始」。两人合力达成盲注目标，商店库存共享、资金独立。拖动自己的可出售卡牌，松手放进右侧出售框即可出售。
 
 <table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/images/02-env-check.png" alt="环境检测"/>
-      <br/><sub><b>① 环境检测</b>：LuaSocket / LuaJIT arm64 / Lovely 0.10.0 全绿通过</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/images/03-lobby.png" alt="中文联机大厅"/>
-      <br/><sub><b>② 全中文联机大厅</b>：自动探测局域网 / 热点 / VPN 本机 IP</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/images/04-keypad.png" alt="触屏数字键盘"/>
-      <br/><sub><b>③ 内置触屏数字小键盘</b>：专为手机单手输入 IP / 端口设计</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/images/05-room-connected.png" alt="建房与共享种子"/>
-      <br/><sub><b>④ 建房与共享种子</b>：P1/P2 实时握手、赌注选择与自定义种子</sub>
-    </td>
-  </tr>
+<tr>
+<td width="50%" align="center"><img src="docs/images/04-keypad.png" alt="安卓触屏 IPv4 和端口数字键盘"><br>触屏数字键盘</td>
+<td width="50%" align="center"><img src="docs/images/06-shared-shop.png" alt="双人共享商店和独立卡牌区"><br>双人共享商店</td>
+</tr>
 </table>
 
----
+## 重连和续档
 
-## 🏗️ 联机与免 Root 架构概览
+- **短暂掉线**：如果游戏和房间仍在运行，客户端会尝试接回原对局。
+- **退房或重启后**：双方回到大厅，P1 点「读取双方联机存档」。双方准备后点「共同继续」，回到两台设备都有的最近检查点。旧版联机档需要两台设备各自保留同一局的 `save.jkr` 和 `balatro_coop_save.lua`。
+- **从单人档开联机**：P1 点「用单人存档开联机」，双方各用一份进度副本。支持同版普通档的选盲注、商店和手牌选择阶段，原单人档保留。
+- **私服恢复**：如果队友还在原局或对局卡住，可在「联机房间」选择「从共同检查点恢复」。检查点之后的进度会回退。服务器只在两台设备都确认写盘后记录检查点，牌组、道具和金钱留在各自设备。
 
-<div align="center">
-  <img src="docs/images/architecture-zh.svg" alt="Balatro Co-op 安卓免 Root 与跨平台联机架构图" width="100%"/>
-</div>
+<details>
+<summary><b>自行构建 APK 或部署房间服</b></summary>
 
----
+### 自行构建
 
-## 🛠️ 如何自行构建免 Root 单 APK 整合版
-
-### 1. 准备依赖
-* **正版 PC《Balatro》**（版本 `1.0.1o-FULL`，需要游戏目录下的 `Balatro.exe`）
-* **Lovely Mobile Maker 底包**：前往 [`WilsontheWolf/lovely-mobile-maker`](https://github.com/WilsontheWolf/lovely-mobile-maker) 下载 `base.apk`
-* **Steamodded (`smods`)**：下载 `26.829.0`（或 `26.829.0 ~ 26.1002.0`）并解压
-* **Android SDK Build-Tools**（`zipalign`、`apksigner`）及 JDK `keytool`
-
-### 2. 一键构建（Windows PowerShell）
+准备你合法购买的 `Balatro.exe`、[Lovely Mobile Maker 底包](https://github.com/WilsontheWolf/lovely-mobile-maker)、[Steamodded](https://github.com/Steamodded/smods) 和 Android SDK Build-Tools。在 Windows PowerShell 中执行：
 
 ```powershell
-.\scripts\build_android_apk.ps1 `
-    -BaseApk "D:\path\to\base.apk" `
-    -BalatroDir "C:\Program Files (x86)\Steam\steamapps\common\Balatro" `
-    -SmodsDir "D:\path\to\smods" `
-    -OutApk ".\Balatro-Lovely-Android.apk"
+.\scripts\build_android_apk.ps1 -BaseApk ".\base.apk" -BalatroDir "D:\Balatro" -SmodsDir "D:\smods" -OutApk ".\BalatroCoop.apk"
 ```
 
-### 3. 安装与首次启动（无需 Root / 无需文件管理器）
-1. 将生成的 `Balatro-Lovely-Android.apk` 安装到手机（或使用 [`scripts/一键安装到手机_ADB.bat`](scripts/一键安装到手机_ADB.bat) 通过 USB 安装）。
-2. **第 1 次打开**（桌面图标 `Lovely Mobile Maker`）：后台自动释放内置 Mod 到内部存储，约 1~2 秒后自动退出（**正常初始化现象，并非闪退**）。
-3. **第 2 次打开**：直接进入完整 Mod 联机版！主界面右下角可切换 `简体中文`。
+### 部署独立房间服
 
----
+```bash
+python3 scripts/balatro_coop_server.py --port 47291 --checkpoint-file /your/persistent/path/checkpoints.sqlite3
+```
 
-## 🎮 双人联机指南
+需要 Python 3.10 或以上。重启时沿用同一数据库文件；玩家使用你的服务器地址和端口加入。在同一局域网内也可直接建房。
 
-> [!TIP]
-> 升级到 0.3.0 时，安卓、PC 和私服需统一使用 BCOOP_3。可用 `python scripts/balatro_coop_server.py` 启动私服。
+[架构图](docs/images/architecture-zh.svg) · [运行与协议测试](tests/test_dedicated.py)
 
-> 手机 ↔ PC 联机时，请确保 PC 端也使用本仓库的 [`Mods/BalatroCoop`](Mods/BalatroCoop)（保持双方 Mod 与协议完全一致，支持断线重连、共享种子与战绩榜）。
+</details>
 
-1. **同一网络**：两台设备连同一个 Wi-Fi 或一方开手机热点（异地联机推荐使用 **Tailscale** 或 **ZeroTier**）。
-2. **房主建房**：主界面点击 **`双人联机`** → **`创建房间`** → 复制 IP 发给队友（可选填自定义共享种子）。
-3. **队友加入**：主界面点击 **`双人联机`** → 点橙色 **`数字键盘`** 输入房主 IP（或点 **`粘贴 IP`**）→ **`加入房间`**。
-4. **共同开局**：双方选好牌组、房主选好赌注 → 双方点击 **`准备 / 取消准备`** → 房主点 **`共同开始`**！
-5. **局中实用功能**：
-   * 切后台/短暂断网无需慌张，回到游戏会自动静默重连；
-   * 暂停菜单 → **`联机房间`** 可查看本机最新共享检查点的保存状态。通过 **`读取存档建房`** 继续进度时，双方需有相同的检查点。v5 旧档可以手动加载，双方需确认各自的旧档来自同一局；
-   * 暂停菜单 → **`战绩榜`** 随时查看双人贡献占比与 MVP 排行。
+## 致谢
 
----
+原版双人合作 Mod 由 **MAVU** 开发。本仓库维护安卓移植、触屏适配及房间服。游戏《Balatro》的权利归原权利方所有。
 
-## 📂 核心模块清单
-
-| 文件 | 作用 |
-| :--- | :--- |
-| [`Mods/BalatroCoop/src/i18n.lua`](Mods/BalatroCoop/src/i18n.lua) | 中英双语自适应词库与动态状态翻译 |
-| [`Mods/BalatroCoop/src/coop_save.lua`](Mods/BalatroCoop/src/coop_save.lua) | 按档案保存联机检查点与战绩，校验续档和断线恢复 |
-| [`Mods/BalatroCoop/src/stats.lua`](Mods/BalatroCoop/src/stats.lua) | 双人战绩同步与 MVP / 贡献榜结算面板 |
-| [`Mods/BalatroCoop/src/lan.lua`](Mods/BalatroCoop/src/lan.lua) | Windows IP Helper + Android LuaSocket UDP 多网段 IP 探测 |
-| [`Mods/BalatroCoop/src/lobby.lua`](Mods/BalatroCoop/src/lobby.lua) | 联机大厅、3×4 触屏数字小键盘、共享种子与重连/读档入口 |
-| [`Mods/BalatroCoop/src/network.lua`](Mods/BalatroCoop/src/network.lua) | 非阻塞 TCP、`COOP_PING/PONG` 心跳、静默自动重连与顶部提示条 |
-| [`Mods/BalatroCoop/src/server.lua`](Mods/BalatroCoop/src/server.lua) | 房间服务端：支持 P2 断线重连、早到准备缓存、自定义种子与权威战绩统计 |
-| [`scripts/build_android_apk.ps1`](scripts/build_android_apk.ps1) | 免 Root 单 APK 整合包一键构建脚本 |
-
----
-
-## 🙏 致谢
-
-* 原版双人合作 Mod：[BalatroCoop](Mods/BalatroCoop/README.md) by MAVU（详见 [`LICENSE`](Mods/BalatroCoop/LICENSE)）
-* Mod 框架：[Steamodded (smods)](https://github.com/Steamodded/smods) & [lovely-injector](https://github.com/ethangreen-dev/lovely-injector)
-* 安卓 LÖVE + Lovely 底包：[WilsontheWolf/lovely-mobile-maker](https://github.com/WilsontheWolf/lovely-mobile-maker)
-* 游戏本体：Balatro by LocalThunk
+[Mod 许可证](Mods/BalatroCoop/LICENSE) · [第三方声明](Mods/BalatroCoop/THIRD_PARTY_NOTICES.md) · [更新日志](Mods/BalatroCoop/CHANGELOG.md) · [反馈问题](https://github.com/SeiShonagon520/balatro-coop-android/issues)

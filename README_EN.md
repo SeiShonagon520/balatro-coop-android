@@ -1,147 +1,78 @@
 <div align="center">
 
-# 🃏 Balatro Co-op · Android Port
+# Balatro Co-op for Android
 
-### Zero-Root Android Mod & 2-Player Co-op Multiplayer Port for Balatro
+**Play blinds together across Android and Windows, share a shop, and resume from a common checkpoint.**
 
-<p>
-  <img src="https://img.shields.io/badge/Platform-Android%20%7C%20Windows-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Platform"/>
-  <img src="https://img.shields.io/badge/Balatro-1.0.1o--FULL-E63946?style=for-the-badge" alt="Balatro"/>
-  <img src="https://img.shields.io/badge/Steamodded-26.829.0-457B9D?style=for-the-badge" alt="Steamodded"/>
-  <img src="https://img.shields.io/badge/Lovely-0.10.0-FF6B6B?style=for-the-badge" alt="Lovely"/>
-  <img src="https://img.shields.io/badge/Protocol-BCOOP__2-F4A261?style=for-the-badge" alt="Protocol"/>
-</p>
+[![Download Android APK](https://img.shields.io/badge/Download-Android_APK-238636?style=for-the-badge&logo=android&logoColor=white)](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Android.apk)
+[![Download Mod](https://img.shields.io/badge/Download-Mod_Update-1f6feb?style=for-the-badge)](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Mod.zip)
+[![Release v0.3.0](https://img.shields.io/badge/Release-v0.3.0-8957e5?style=for-the-badge)](https://github.com/SeiShonagon520/balatro-coop-android/releases/tag/v0.3.0)
 
-<p>
-  <a href="README.md">简体中文</a> &nbsp;|&nbsp; <b>English</b>
-</p>
+[简体中文](README.md) · English
 
-<p>
-  A full cross-platform Android port of <code>BalatroCoop 0.2.2</code> keeping 100% compatibility with the <code>BCOOP_2</code> protocol.<br/>
-  Play <b>Android ↔ Android</b> or <b>Android ↔ Windows PC</b> co-op with a zero-root self-extracting APK builder, built-in touch IP keypad, silent background auto-reconnect, co-op save/resume, custom shared seeds, and an MVP stats board.
-</p>
-
-<br/>
-
-<img src="docs/images/01-main-menu.png" alt="Balatro Co-op Android Main Menu" width="88%"/>
+<img src="docs/images/01-main-menu.png" alt="Balatro Android main menu with a co-op entry" width="860">
 
 </div>
 
----
+## Download and install
+
+| What you want to do | File to use |
+| --- | --- |
+| Install from scratch on Android | **Android APK**. No root required. First launch installs the bundled mods and exits. Open the app again. |
+| Update an existing install or join from Windows | **Mod update ZIP**. Back up saves, close the game, and replace the `Mods/BalatroCoop` folder. The PC game needs Steamodded and Lovely. |
 
 > [!IMPORTANT]
-> **Copyright Notice**: This public repository contains **only open-source mod code, build scripts, and documentation**. It does **NOT** include copyrighted `Balatro` game assets or pre-built APKs. Please supply your own legally purchased PC copy of `Balatro (1.0.1o-FULL)` to build your APK locally.
+> **Keep your old installation and saves until you have a backup.** This release has a new signing key, so it cannot update a build signed with a different key. Use the ZIP if you can access the installed game's `Mods` folder.
+>
+> The APK was tested on an Android emulator with **4 KB pages**. The base package's native libraries failed to load in the **16 KB** test environment.
 
----
+**Versions**: Balatro `1.0.1o-FULL` · BalatroCoop `0.3.0` · Steamodded `26.829.0` · Lovely `0.10.0` (Android). Both players and the dedicated server must use **`BCOOP_3`**.
 
-## ✨ Key Features
+## Start a co-op run
 
-| Feature | Description |
-| :--- | :--- |
-| 🚀 **Zero-Root Self-Extracting APK** | Bundles `Steamodded` + `BalatroCoop` inside the APK and extracts them automatically on first launch via `love.filesystem`, bypassing Android 14–16 private storage locks and OEM SAF restrictions |
-| 🤝 **Cross-Platform Co-op (Phone ↔ Phone / PC)** | Full `BCOOP_2` protocol parity: shared grand market, independent funds, shared vouchers, and combined blind scoring over Wi-Fi, mobile hotspot, Tailscale, or ZeroTier |
-| ⌨️ **Built-in 3×4 Touch Keypad** | Solves the missing soft keyboard issue in PC Balatro on Android touchscreens with thumb-friendly `0–9`, `.`, `:`, `Paste`, `Del`, `Clear`, and direct `Join room` controls |
-| 🔄 **Silent Background Auto-Reconnect** | Heartbeat (`COOP_PING/PONG`) + `love.focus` resume detection; automatically retries every 2s (up to 30s) with a non-blocking top status pill before falling back to manual reconnect |
-| 💾 **Co-op Save & Resume** | Shared checkpoints are saved at blind selection and settlement, separately from the solo save. Both players need a matching checkpoint to resume. Legacy v5 files can be loaded after both players confirm their saves |
-| 🎲 **Custom Shared Seed** | Host can enter or paste a custom alphanumeric seed in the lobby (synced via `LOBBY_SEED`), or leave blank for a random seed |
-| 🏆 **Co-op Stats & MVP Summary** | The result screen opens both players' stats. The co-op lobby lists finished runs, and the pause menu shows the live scoreboard |
-| 🌐 **Adaptive Bilingual UI (EN / ZH)** | Automatically switches between English and Simplified/Traditional Chinese based on Balatro's in-game language setting |
-| 🛠️ **Early-Ready Race Fix** | Caches early `READY\|BLIND` clicks before host `BLIND_FOCUS` arrives and preserves `shopready` on `MARKET_OPEN` so ready clicks are never silently dropped |
-
----
-
-## 📸 Screenshots (Android Verified)
+1. Connect to the same Wi-Fi or mobile hotspot. P1 opens **Co-op / LAN → Create room** and shares the displayed address.
+2. P2 uses the touch keypad or pastes the address and chooses **Join room**. For a self-hosted dedicated server, both players join its address.
+3. Choose your decks and ready up. P1 selects **Start together**. You combine scores on each blind and shop from shared stock with separate wallets. To sell an eligible card, drag it into the sell box on the right.
 
 <table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/images/02-env-check.png" alt="Environment Check"/>
-      <br/><sub><b>1. Environment Check</b>: LuaSocket / LuaJIT arm64 / Lovely 0.10.0 verified</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/images/03-lobby.png" alt="Co-op Lobby"/>
-      <br/><sub><b>2. Co-op Lobby</b>: Auto-detects Wi-Fi / Hotspot / VPN LAN IPv4</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/images/04-keypad.png" alt="Touch Keypad"/>
-      <br/><sub><b>3. Built-in Touch Keypad</b>: Effortless one-hand IP:port entry on mobile</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/images/05-room-connected.png" alt="Connected Room"/>
-      <br/><sub><b>4. Room & Shared Seed</b>: Live P1/P2 handshake, stake picker & custom seed</sub>
-    </td>
-  </tr>
+<tr>
+<td width="50%" align="center"><img src="docs/images/04-keypad.png" alt="Touch keypad for the IPv4 address and port"><br>Touch keypad</td>
+<td width="50%" align="center"><img src="docs/images/06-shared-shop.png" alt="Shared co-op shop and separate card inventories"><br>Shared shop</td>
+</tr>
 </table>
 
----
+## Reconnect and restore
 
-## 🏗️ Architecture Overview
+- **Brief disconnection**: The client attempts to rejoin the running game if the room is still active.
+- **After leaving or restarting**: Both players return to the lobby. Original P1 selects **Resume co-op save**. Both ready up, then P1 chooses **Resume together** to load the newest checkpoint both devices have. For old co-op saves, each player needs the matching `save.jkr` and `balatro_coop_save.lua`.
+- **Start co-op from a solo save**: P1 can select **Import solo save**. Each player gets a copy of the same progress. Supported saves use the same game version and are at blind selection, the shop, or hand selection. The source save stays available.
+- **Dedicated-server recovery**: If a run stalls or your partner is still in the old room, choose **Recover from a shared checkpoint**. Progress after that checkpoint is rolled back. The server records checkpoints only after both clients confirm their local writes. Decks, items, and money stay on each device.
 
-<div align="center">
-  <img src="docs/images/architecture-en.svg" alt="Balatro Co-op Zero-Root Android & Cross-Platform Architecture" width="100%"/>
-</div>
+<details>
+<summary><b>Build your own APK or run a dedicated server</b></summary>
 
----
+### Build the APK
 
-## 🛠️ Build Your Own Zero-Root APK
-
-### Prerequisites
-1. **Legally purchased PC `Balatro` (`1.0.1o-FULL`)** (`Balatro.exe`)
-2. **`base.apk`** from [`WilsontheWolf/lovely-mobile-maker`](https://github.com/WilsontheWolf/lovely-mobile-maker) (LÖVE `11.5` + Lovely `0.10.0` + `LuaSocket`)
-3. **Steamodded (`smods`)** `26.829.0` (or `26.829.0`–`26.1002.0`), extracted
-4. **Android SDK Build-Tools** (`zipalign`, `apksigner`) and JDK `keytool`
-
-### One-Command Build (Windows PowerShell)
+Use your legally purchased `Balatro.exe`, a [Lovely Mobile Maker base APK](https://github.com/WilsontheWolf/lovely-mobile-maker), [Steamodded](https://github.com/Steamodded/smods), and Android SDK Build-Tools. In Windows PowerShell:
 
 ```powershell
-.\scripts\build_android_apk.ps1 `
-    -BaseApk "D:\path\to\base.apk" `
-    -BalatroDir "C:\Program Files (x86)\Steam\steamapps\common\Balatro" `
-    -SmodsDir "D:\path\to\smods" `
-    -OutApk ".\Balatro-Lovely-Android.apk"
+.\scripts\build_android_apk.ps1 -BaseApk ".\base.apk" -BalatroDir "D:\Balatro" -SmodsDir "D:\smods" -OutApk ".\BalatroCoop.apk"
 ```
 
-### Install & First Launch (No Root / No File Manager Needed)
-1. Install the generated `Balatro-Lovely-Android.apk` on your Android phone (or run [`scripts/一键安装到手机_ADB.bat`](scripts/一键安装到手机_ADB.bat) over USB).
-2. **First launch** (`Lovely Mobile Maker`): automatically extracts the bundled mods into internal storage and exits cleanly after ~1–2 seconds (**normal one-time setup, not a crash**).
-3. **Second launch**: boots straight into Balatro with **Steamodded** and **BalatroCoop** ready to play!
+### Run a dedicated server
 
----
+```bash
+python3 scripts/balatro_coop_server.py --port 47291 --checkpoint-file /your/persistent/path/checkpoints.sqlite3
+```
 
-## 🎮 How to Play Co-op
+Requires Python 3.10 or later. Reuse the same database after restarts. Players join the address and port of the server you set up. On the same LAN, either player can also host directly.
 
-> [!TIP]
-> Update Android, PC, and the dedicated server together to BCOOP_3. Start the server with `python scripts/balatro_coop_server.py`. Both random and custom-seed co-op count toward native stats and collection progress.
+[Architecture](docs/images/architecture-en.svg) · [Protocol integration tests](tests/test_dedicated.py)
 
-> For **Android ↔ PC** co-op, install the same [`Mods/BalatroCoop`](Mods/BalatroCoop) folder on your PC so both sides share reconnect, save/resume, custom seed, and MVP stats support.
+</details>
 
-1. Connect both devices to the same Wi-Fi, mobile hotspot, or **Tailscale / ZeroTier** virtual LAN.
-2. **Host**: Tap **`CO-OP / LAN`** → **`Create room`** → share the displayed IP (and optionally enter/paste a custom **Shared Seed**).
-3. **Partner**: Tap **`CO-OP / LAN`** → tap the orange **`Keypad`** button to enter the host IP (or **`Paste IP`**) → **`Join room`**.
-4. Both players pick their deck and tap **`Ready`**, then Host taps **`Start together`**!
+## Credits
 
----
+**MAVU** created the original BalatroCoop mod. This repository maintains the Android port, touch controls, and dedicated server. Balatro belongs to its respective rights holders.
 
-## 📂 Key Modules
-
-| File | Purpose |
-| :--- | :--- |
-| [`Mods/BalatroCoop/src/i18n.lua`](Mods/BalatroCoop/src/i18n.lua) | Adaptive English / Chinese localization layer |
-| [`Mods/BalatroCoop/src/coop_save.lua`](Mods/BalatroCoop/src/coop_save.lua) | Profile-scoped co-op checkpoints, result history, and matching saves for resume |
-| [`Mods/BalatroCoop/src/stats.lua`](Mods/BalatroCoop/src/stats.lua) | Authoritative co-op stats sync & MVP / contribution panel |
-| [`Mods/BalatroCoop/src/lan.lua`](Mods/BalatroCoop/src/lan.lua) | Windows IP Helper + Android LuaSocket UDP multi-subnet IP probing |
-| [`Mods/BalatroCoop/src/lobby.lua`](Mods/BalatroCoop/src/lobby.lua) | Lobby UI, 3×4 touch keypad, shared seed input & reconnect/resume flows |
-| [`Mods/BalatroCoop/src/network.lua`](Mods/BalatroCoop/src/network.lua) | Non-blocking TCP, heartbeat, silent auto-reconnect & top status toast |
-| [`Mods/BalatroCoop/src/server.lua`](Mods/BalatroCoop/src/server.lua) | Host server: P2 mid-run rejoin, early-ready cache, custom seed & stats |
-| [`scripts/build_android_apk.ps1`](scripts/build_android_apk.ps1) | Reproducible zero-root all-in-one APK builder |
-
----
-
-## 🙏 Credits
-
-* Original Co-op Mod: [BalatroCoop](Mods/BalatroCoop/README.md) by MAVU (see [`LICENSE`](Mods/BalatroCoop/LICENSE))
-* Modding Framework: [Steamodded (smods)](https://github.com/Steamodded/smods) & [lovely-injector](https://github.com/ethangreen-dev/lovely-injector)
-* Android LÖVE + Lovely Base: [WilsontheWolf/lovely-mobile-maker](https://github.com/WilsontheWolf/lovely-mobile-maker)
-* Base Game: Balatro by LocalThunk
+[Mod license](Mods/BalatroCoop/LICENSE) · [Third-party notices](Mods/BalatroCoop/THIRD_PARTY_NOTICES.md) · [Changelog](Mods/BalatroCoop/CHANGELOG.md) · [Report an issue](https://github.com/SeiShonagon520/balatro-coop-android/issues)

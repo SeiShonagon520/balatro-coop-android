@@ -6,6 +6,9 @@
 - Save matched, profile-scoped co-op checkpoints and a per-run history. Compatible v5 saves require manual confirmation.
 - Count round MVPs after all hands settle. Keep the original win and loss controls available from the result screen.
 - Preserve player slots on dedicated-server reconnect and close rooms cleanly after a run or an interrupted shop commit.
+- Resume the newest shared checkpoint from an idle LAN room or dedicated server. Import an eligible solo save as an independent copy for each player.
+- Keep booster selection active during shared voucher redemption. Preserve committed phase and settlement work on reconnect.
+- Persist mutually confirmed room checkpoints across dedicated-server restarts, with a protected local copy and a recovery action for stalled runs.
 - Update both clients and dedicated servers to BCOOP_3.
 
 ## 0.2.2 — remote address input, 2026-10-13
