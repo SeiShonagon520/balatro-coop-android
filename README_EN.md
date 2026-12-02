@@ -5,9 +5,8 @@
 **Play blinds together across Android and Windows, share a shop, reconnect mid-run, and resume from a shared checkpoint.**
 
 <p>
-  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Android.apk"><img src="https://img.shields.io/badge/GitHub-Android_APK-238636?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK"></a>
-  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Mod.zip"><img src="https://img.shields.io/badge/GitHub-PC_/_Mod_Update-1f6feb?style=for-the-badge" alt="Download Mod Update"></a>
-  <a href="https://pan.quark.cn/s/6b6262d9fd8d"><img src="https://img.shields.io/badge/Quark_Netdisk-CN_Mirror-FF6A00?style=for-the-badge" alt="Quark Netdisk Mirror"></a>
+  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.0/BalatroCoop-0.4.0-Android.apk"><img src="https://img.shields.io/badge/GitHub-Android_APK-238636?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK"></a>
+  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.0/BalatroCoop-0.4.0-Mod.zip"><img src="https://img.shields.io/badge/GitHub-PC_/_Mod_Update-1f6feb?style=for-the-badge" alt="Download Mod Update"></a>
 </p>
 
 <p>
@@ -46,35 +45,54 @@
 - **Reconnect & shared checkpoints**: Auto-rejoin brief drops, resume from the latest dual-confirmed checkpoint, or start co-op from a solo save.
 - **One-click helper scripts**: Ready-to-use scripts for USB ADB installation, Windows PC mod backup/install, and dedicated server launch.
 
+## 0.4.0 In-game Mod Manager
+
+On Android, open **Mods → Discover & manage** to browse Thunderstore. Search by name or author, choose a version, select **Install this version**, and restart the game.
+
+<table>
+<tr>
+<td width="50%" align="center"><a href="docs/images/07-mod-menu.png"><img src="docs/images/07-mod-menu.png" alt="The native Steamodded Mods list with the Discover and manage entry"></a><br><b>Open from the native Mods list</b><br>Enable or disable installed mods here</td>
+<td width="50%" align="center"><a href="docs/images/08-mod-discovery.png"><img src="docs/images/08-mod-discovery.png" alt="Thunderstore search and package list in the Android game"></a><br><b>Discover and manage</b><br>Search, download, remove, and restore</td>
+</tr>
+</table>
+
+- **Install and restore**: Packages need a Steamodded JSON manifest and a Lua entry point. The installer lists any missing dependencies. Deleted packages can be restored as disabled. The two menus use the same enable state.
+- **Compatibility**: Downloading, loading, and managing Cartomancer 4.17.9 were tested in the Android emulator. Other packages display their own verification status. Third-party mods still need individual co-op testing.
+
 ## Download
 
 | Goal | File | Links |
 | --- | --- | --- |
-| **Fresh install on Android** (no root) | `BalatroCoop-0.3.0-Android.apk` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Android.apk) · [Quark Netdisk (CN)](https://pan.quark.cn/s/6b6262d9fd8d) |
-| **Update existing install / join from Windows** | `BalatroCoop-0.3.0-Mod.zip` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Mod.zip) · [Quark Netdisk (CN)](https://pan.quark.cn/s/6b6262d9fd8d) |
-
-> [!TIP]
-> **China mirror (Quark Netdisk)**: Open [pan.quark.cn/s/6b6262d9fd8d](https://pan.quark.cn/s/6b6262d9fd8d) or copy `/~292c3chkCA~:/` into the Quark App.
+| **Fresh install on Android** (no root) | `BalatroCoop-0.4.0-Android.apk` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.0/BalatroCoop-0.4.0-Android.apk) |
+| **Update existing install / join from Windows** | `BalatroCoop-0.4.0-Mod.zip` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.0/BalatroCoop-0.4.0-Mod.zip) |
 
 > [!IMPORTANT]
-> - **Back up saves before reinstalling**: `v0.3.0` uses a new signing key and cannot install over an older APK signed with a different key. Use the Mod ZIP if you can access `Mods/BalatroCoop` directly.
+> - **In-place upgrade**: 0.4.0 uses the same signing key as the official 0.3.0 release. The upgrade was tested on an Android emulator. Keep the old installation and back up saves if it was signed with a different key.
 > - **Page-size compatibility**: Tested on **4 KB page-size** Android environments; the base package's native libraries failed to load in **16 KB page-size** test environments.
 
-**Version matrix**: `Balatro 1.0.1o-FULL` · `BalatroCoop 0.3.0` · `Steamodded 26.829.0` · `Lovely 0.10.0` (Android) · Protocol **`BCOOP_3`** (must match across both players and any dedicated server).
+**Version matrix**: `Balatro 1.0.1o-FULL` · `BalatroCoop 0.4.0` · `Steamodded 26.829.0` · `Lovely 0.10.0` (Android) · Protocol **`BCOOP_3`** (must match across both players and any dedicated server).
+
+For the previous 0.3.0 build, use the [GitHub archive](https://github.com/SeiShonagon520/balatro-coop-android/releases/tag/v0.3.0) or the [older Quark mirror](https://pan.quark.cn/s/6b6262d9fd8d).
 
 ## Quick Start
 
 ### 1. Install on Android or Windows
 
-- **Android (phone only)**: Install `BalatroCoop-0.3.0-Android.apk`. On first launch it extracts bundled mods and exits once (1–2s)—open the app a second time to start playing.
+- **Android (phone only)**: Install `BalatroCoop-0.4.0-Android.apk`. On first launch it extracts bundled mods and exits once (1–2s)—open the app a second time to start playing.
 - **Android (PC USB one-click)**: Enable USB debugging, connect your phone, and drag the APK onto [`scripts/一键安装到手机_ADB.bat`](scripts/一键安装到手机_ADB.bat).
-- **Windows PC**: Close Balatro (requires Lovely + Steamodded) and drag `BalatroCoop-0.3.0-Mod.zip` onto [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) to auto-backup and install.
+- **Windows PC**: Close Balatro (requires Lovely + Steamodded) and drag `BalatroCoop-0.4.0-Mod.zip` onto [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) to auto-backup and install.
 
 ### 2. Start a co-op run
 
 1. **Same Wi-Fi / mobile hotspot (easiest)**: P1 opens **Co-op / LAN → Create room** and shares the displayed `IP:port`. P2 enters or pastes the address and selects **Join room**.
 2. **Remote play (optional dedicated server)**: Launch `scripts/一键启动房间服.bat` (Windows) or `bash scripts/start_server.sh` (Linux/macOS), expose TCP port `47291`, and have **both** players choose **Join room** with the server's `IP:47291`.
 3. Pick your decks, ready up, and let P1 select **Start together**. Drag any eligible card into the right-hand sell box to sell it.
+
+### Play co-op with additional mods
+
+- **Without extra mods**: 0.4.0 keeps `BCOOP_3` and can still use the 0.3.0 dedicated server.
+- **With extra mods**: Both players use 0.4.0 and the same enabled mod and framework versions. Host through the 0.4.0 LAN room or use the updated dedicated server. Readiness checks the two profiles. Each third-party gameplay mod still needs co-op testing.
+- **Saves**: Each mod profile has its own co-op checkpoints. Enable the run's original mod set before resuming.
 
 ### Screenshots
 
@@ -132,7 +150,7 @@ Back up your saves, uninstall the older differently signed build, and install th
 <details>
 <summary><b>3. My partner cannot connect to my room.</b></summary>
 <br>
-Verify that (1) both devices are on the same Wi-Fi without AP isolation (try a phone hotspot), (2) both sides run <code>v0.3.0</code> / <code>BCOOP_3</code>, and (3) TCP port <code>47291</code> is allowed through the firewall when using a dedicated server.
+Verify that (1) both devices are on the same Wi-Fi without AP isolation (try a phone hotspot), (2) both sides run <code>v0.4.0</code> / <code>BCOOP_3</code>, and (3) TCP port <code>47291</code> is allowed through the firewall when using a dedicated server.
 </details>
 
 <details>

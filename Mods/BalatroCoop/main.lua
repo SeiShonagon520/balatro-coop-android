@@ -4,6 +4,8 @@ BalatroCoop = C
 local modules = {
     "bootstrap",
     "i18n",
+    "mod_center",
+    "mod_center_ui",
     "coop_save",
     "release_config",
     "runtime",

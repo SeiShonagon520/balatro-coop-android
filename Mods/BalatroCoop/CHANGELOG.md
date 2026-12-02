@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Add a Thunderstore Mod Manager for Android with search, version selection, installation, enable/disable, and recoverable deletion.
+- Validate compatible Steamodded manifests and declared dependencies before installation. Keep core frameworks pinned to the Android bundle.
+- Check both co-op clients' enabled Mod profile before ready/start on LAN and updated dedicated servers. Keep checkpoints for each profile separate.
+
 ## 0.3.0 — Co-op progress and recovery
 
 - Count random and custom-seed co-op toward native profile stats and collection progress.

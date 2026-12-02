@@ -27,7 +27,9 @@ return function(C)
     end
 
     local function checkpoint_path(slot)
-        return profile_path("bcoop-checkpoint-" .. slot .. ".jkr")
+        local profile = C.mod_profile and C.mod_profile() or "-"
+        local prefix = profile ~= "-" and (profile .. "-") or ""
+        return profile_path("bcoop-checkpoint-" .. prefix .. slot .. ".jkr")
     end
 
     local function read_checkpoint(slot)
@@ -41,11 +43,15 @@ return function(C)
         end
     end
 
+    local function compatible_checkpoint(data)
+        return data and (not C.mod_profile or (data.mod_profile or "-") == C.mod_profile())
+    end
+
     local function find_checkpoint(run_id, checkpoint, id)
         local best
         for _, slot in ipairs({ 1, 2, "shared" }) do
             local data = read_checkpoint(slot)
-            if data and (not run_id or data.run_id == run_id and data.checkpoint == checkpoint)
+            if compatible_checkpoint(data) and (not run_id or data.run_id == run_id and data.checkpoint == checkpoint)
                 and (not id or data.player_id == id) and (not best or data.generation > best.generation)
             then
                 best = data
@@ -121,7 +127,7 @@ return function(C)
         local candidates, seen = { newest }, { [newest.checkpoint] = true }
         for _, slot in ipairs({ 1, 2, "shared" }) do
             local data = read_checkpoint(slot)
-            if data and data.run_id == newest.run_id and data.player_id == 1 and not seen[data.checkpoint] then
+            if compatible_checkpoint(data) and data.run_id == newest.run_id and data.player_id == 1 and not seen[data.checkpoint] then
                 candidates[#candidates + 1] = data
                 seen[data.checkpoint] = true
             end
@@ -226,7 +232,7 @@ return function(C)
         local keys, seen = {}, {}
         for _, slot in ipairs({ 1, 2, "shared" }) do
             local data = read_checkpoint(slot)
-            if data and data.player_id == id then
+            if compatible_checkpoint(data) and data.player_id == id then
                 local key = data.run_id .. ":" .. data.checkpoint
                 if not seen[key] then keys[#keys + 1], seen[key] = key, true end
             end
@@ -366,6 +372,7 @@ return function(C)
         data.native = native
         data.player_id = room.player_id
         data.protocol = C.PROTOCOL_VERSION
+        data.mod_profile = C.mod_profile and C.mod_profile() or nil
         data.ante = G.GAME.round_resets.ante
         data.saved_at = os.date("%Y-%m-%d %H:%M")
         if not room.room_server and C.runtime then data.cloud_address = cloud_address(room.lobby.ip) end
@@ -476,6 +483,7 @@ return function(C)
                 local latest = find_checkpoint()
                 data.native, data.stats = native, C.state.stats
                 data.player_id, data.protocol, data.ante = id, C.PROTOCOL_VERSION, native.GAME.round_resets.ante
+                data.mod_profile = C.mod_profile and C.mod_profile() or nil
                 data.saved_at = os.date("%Y-%m-%d %H:%M")
                 if not room.room_server and C.runtime then data.cloud_address = cloud_address(room.lobby.ip) end
                 data.generation = latest and latest.generation + 1 or 1

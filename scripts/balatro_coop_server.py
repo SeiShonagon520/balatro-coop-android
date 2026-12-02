@@ -159,6 +159,7 @@ class ClientConn:
         self.connected_at = time.monotonic()
         self.key = uuid.uuid4().hex
         self.checkpoints: set[str] = set()
+        self.mod_profile = "-"
 
     def send_line(self, msg: str) -> None:
         if self.closing or self.writer.is_closing():
@@ -219,6 +220,7 @@ class CoopRoom:
         self.ended = False
         self.run_id = ""
         self.player_keys: Dict[int, str] = {}
+        self.run_profiles: Dict[int, str] = {}
         self.checkpoint = ""
         self.recoverable_checkpoint = ""
         self.pending_checkpoints: Dict[str, tuple[dict, set[int]]] = {}
@@ -476,7 +478,15 @@ class CoopRoom:
             self.snapshot()
             self.broadcast("ROOM_ERROR|SOLO_SAVE_UNAVAILABLE")
 
+    def mod_profile_status(self) -> str:
+        if not self.both_connected():
+            return "WAITING"
+        if self.clients[1].mod_profile != self.clients[2].mod_profile:
+            return "MISMATCH"
+        return "MATCH"
+
     def snapshot(self) -> None:
+        self.broadcast("MOD_PROFILE_CHECK|" + self.mod_profile_status())
         self.broadcast("|".join([
             "LOBBY_STATE",
             str(self.stake),
@@ -599,6 +609,12 @@ class CoopRoom:
                 self.send(slot, "ROOM_ERROR|VERSION_MISMATCH")
                 c.closing = True
                 return
+            profile = p[8] if len(p) > 8 else "-"
+            if profile != "-" and not re.fullmatch(r"[a-f0-9]{64}", profile):
+                self.send(slot, "ROOM_ERROR|MOD_PROFILE_MISMATCH")
+                c.closing = True
+                return
+            c.mod_profile = profile
             if self.started and not self.ended and not self.lost and len(p) >= 8 and p[7] in ("RECOVER:1", "RECOVER:2"):
                 # A cold client cannot resume the unsaved live state. Open a
                 # restore lobby only when nobody is still playing and this
@@ -623,6 +639,10 @@ class CoopRoom:
                 requested = int(p[5]) if len(p) >= 7 and p[5] in ("1", "2") else None
                 if not requested or p[4] != self.run_id or p[6] != self.player_keys.get(requested):
                     self.send(slot, "ROOM_ERROR|ROOM_FULL")
+                    c.closing = True
+                    return
+                if profile != self.run_profiles.get(requested, "-"):
+                    self.send(slot, "ROOM_ERROR|MOD_PROFILE_MISMATCH")
                     c.closing = True
                     return
                 if not self.assign_slot(c, requested):
@@ -696,6 +716,10 @@ class CoopRoom:
             return
 
         if k == "LOBBY_READY" and not self.started and len(p) >= 2:
+            status = self.mod_profile_status()
+            if p[1] == "1" and (status == "MISMATCH" or c.mod_profile != "-" and status != "MATCH"):
+                self.send(slot, "ROOM_ERROR|MOD_PROFILE_MISMATCH")
+                return
             if p[1] == "1" and self.restore:
                 mode = self.restore["mode"]
                 if p[2:] != ["MATCH"] or (
@@ -712,7 +736,11 @@ class CoopRoom:
             if not c2 or not c2.verified or not self.ready.get(1) or not self.ready.get(2):
                 self.send(slot, "ROOM_ERROR|Both players must be ready")
                 return
+            if self.mod_profile_status() != "MATCH":
+                self.send(slot, "ROOM_ERROR|MOD_PROFILE_MISMATCH")
+                return
             self.started = True
+            self.run_profiles = {id: client.mod_profile for id, client in self.clients.items()}
             self.run_id = self.run_id or uuid.uuid4().hex
             self.player_keys = {id: client.key for id, client in self.clients.items()}
             if self.restore:

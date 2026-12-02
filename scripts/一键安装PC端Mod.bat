@@ -25,7 +25,7 @@ if not "%~1"=="" (
 
 rem 2. 否则优先查找同目录或仓库根目录下的 Mod 更新包 (.zip)
 if not defined SRC_ZIP if not defined SRC_DIR (
-    for %%F in ("%SCRIPT_DIR%BalatroCoop-*-Mod.zip" "%REPO_DIR%BalatroCoop-*-Mod.zip") do (
+    for %%F in ("%SCRIPT_DIR%BalatroCoop-0.4.0-Mod.zip" "%REPO_DIR%BalatroCoop-0.4.0-Mod.zip" "%SCRIPT_DIR%BalatroCoop-*-Mod.zip" "%REPO_DIR%BalatroCoop-*-Mod.zip") do (
         if not defined SRC_ZIP if exist "%%~fF" set "SRC_ZIP=%%~fF"
     )
 )
@@ -39,7 +39,7 @@ if not defined SRC_ZIP if not defined SRC_DIR (
 
 if not defined SRC_ZIP if not defined SRC_DIR (
     echo [错误] 未找到 BalatroCoop Mod 文件！
-    echo 请把下载好的 BalatroCoop-0.3.0-Mod.zip 放到本脚本旁边，或直接拖到本脚本上运行。
+    echo 请把下载好的 BalatroCoop-0.4.0-Mod.zip 放到本脚本旁边，或直接拖到本脚本上运行。
     echo.
     pause
     exit /b 1
@@ -122,6 +122,6 @@ echo ==================================================
 echo 下一步：
 echo   1. 打开 PC 版《Balatro》；
 echo   2. 在主菜单点击【双人联机】，与安卓或另一台 PC 联机即可；
-echo   3. 联机双方请确保均为相同版本 (v0.3.0 / BCOOP_3)。
+echo   3. 联机双方请确保均为相同版本 (v0.4.0 / BCOOP_3)。
 echo.
 pause

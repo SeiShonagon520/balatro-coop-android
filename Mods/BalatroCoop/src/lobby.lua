@@ -96,6 +96,7 @@ return function(C)
         room.checkpoint_write_ok = nil
         room.last_checkpoint = nil
         room.cloud_checkpoint = nil
+        room.mod_profile_status = nil
         room.recovery_slot = nil
         room.restore_offer = nil
         C.clear_solo_transfer()
@@ -310,6 +311,9 @@ return function(C)
             nodes[#nodes + 1] = bound_text("p1")
             nodes[#nodes + 1] = bound_text("p2")
             if not C.state.room.lobby_launched then
+                if C.state.room.mod_profile_status == "MISMATCH" then
+                    nodes[#nodes + 1] = row_text("Enabled Mods differ between players.", 0.26)
+                end
                 local offer = C.state.room.restore_offer
                 if offer and offer[2] == "LEGACY" then
                     nodes[#nodes + 1] = row_text("Legacy saves may be out of sync.", 0.25)
@@ -884,10 +888,22 @@ return function(C)
         G.FUNCS.coop_stake = function(args)
             C.send_message("LOBBY_STAKE|" .. args.to_key)
         end
+        local function can_ready_mods()
+            local room = C.state.room
+            if (C.mod_center and C.mod_center.pending()) or room.mod_profile_status == "MISMATCH"
+                or (C.mod_profile and C.mod_profile() ~= "-" and room.mod_profile_status ~= "MATCH")
+            then
+                C.connection_error("MOD_PROFILE_MISMATCH")
+                C.show_lobby()
+                return false
+            end
+            return true
+        end
         G.FUNCS.coop_ready = function()
             local id = C.state.room.player_id
             if not id then return end
             local ready = not C.state.room.lobby.ready[id]
+            if ready and not can_ready_mods() then return end
             local offer = C.state.room.restore_offer
             if ready and offer and not C.can_resume_room(offer) then
                 C.connection_error("CHECKPOINT_MISMATCH")
@@ -897,6 +913,7 @@ return function(C)
             C.send_message("LOBBY_READY|" .. (ready and "1" or "0") .. (offer and "|MATCH" or ""))
         end
         G.FUNCS.coop_launch = function()
+            if not can_ready_mods() then return end
             C.send_message("LOBBY_START")
         end
         if create_UIBox_options and create_UIBox_options ~= C.hooks.options_wrapper then
@@ -950,14 +967,8 @@ return function(C)
                     table.insert(
                         column.nodes,
                         1,
-                        UIBox_button({
-                            label = { tr("CO-OP / LAN") },
-                            button = "coop_lobby",
-                            colour = G.C.GREEN,
-                            minw = 6,
-                            minh = 0.6,
-                            scale = 0.4,
-                        })
+                        UIBox_button({ label = { tr("CO-OP / LAN") }, button = "coop_lobby",
+                            colour = G.C.GREEN, minw = 6, minh = 0.6, scale = 0.4 })
                     )
                 end
                 return definition
@@ -969,6 +980,11 @@ return function(C)
         local p = split(message)
         local k = p[1]
         local l = C.state.room.lobby
+        if k == "MOD_PROFILE_CHECK" then
+            C.state.room.mod_profile_status = p[2]
+            C.state.ui.refresh_lobby = true
+            return true
+        end
         if k == "ROOM_ERROR" then
             C.connection_error(p[2] or "NETWORK_ERROR")
             if not C.state.room.restore_offer then C.clear_solo_transfer() end
@@ -1153,7 +1169,7 @@ return function(C)
 
     C.protocol.register(
         "client",
-        { "COOP_PONG", "COOP_CHECKPOINT", "COOP_CHECKPOINT_CONFIRMED", "ROOM_RESTORE", "ROOM_ENDED", "PLAYER_SLOT", "ROOM_KEY", "LOBBY_LAUNCH", "LOBBY_RESUME", "LOBBY_SEED", "LOBBY_STATE", "PEER_LEFT", "PEER_REJOINED", "PLAYER_META", "REJOIN_STATE", "ROOM_ERROR" },
+        { "MOD_PROFILE_CHECK", "COOP_PONG", "COOP_CHECKPOINT", "COOP_CHECKPOINT_CONFIRMED", "ROOM_RESTORE", "ROOM_ENDED", "PLAYER_SLOT", "ROOM_KEY", "LOBBY_LAUNCH", "LOBBY_RESUME", "LOBBY_SEED", "LOBBY_STATE", "PEER_LEFT", "PEER_REJOINED", "PLAYER_META", "REJOIN_STATE", "ROOM_ERROR" },
         handle
     )
 end

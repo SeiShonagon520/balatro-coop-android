@@ -146,6 +146,31 @@ class DedicatedRoomTests(unittest.IsolatedAsyncioTestCase):
         restored = (await self.read(p2[0], "LOBBY_RESUME|")).split("|")
         self.assertEqual(restored[15:18], [run_id, checkpoint, "BLIND:1:Small"])
 
+    async def test_mod_profile_blocks_mismatch_and_allows_matching_players(self):
+        async def join_with(profile):
+            reader, writer = await asyncio.open_connection(*self.address)
+            self.writers.append(writer)
+            await self.read(reader, "WELCOME|")
+            await self.send(writer, f"COOP_HELLO|{PROTOCOL_VERSION}|{MOD_VERSION}||||||{profile}")
+            await self.read(reader, "COOP_PROTOCOL|")
+            return reader, writer
+        profile = "a" * 64
+        p1 = await join_with(profile)
+        p2 = await join_with("b" * 64)
+        await self.read(p1[0], "MOD_PROFILE_CHECK|MISMATCH")
+        await self.send(p1[1], "LOBBY_READY|1")
+        await self.read(p1[0], "ROOM_ERROR|MOD_PROFILE_MISMATCH")
+        self.assertFalse(self.room.ready[1])
+        p2[1].close()
+        await self.read(p1[0], "PEER_LEFT|2")
+        p2 = await join_with(profile)
+        await self.read(p1[0], "MOD_PROFILE_CHECK|MATCH")
+        await self.send(p1[1], "LOBBY_READY|1")
+        await self.send(p2[1], "LOBBY_READY|1")
+        await self.read(p1[0], "LOBBY_STATE|1|b_red|b_red|1|1")
+        await self.send(p1[1], "LOBBY_START")
+        await self.read(p2[0], "LOBBY_LAUNCH|")
+
     async def test_final_loss_releases_the_room(self):
         p1, p2, run_id = await self.start_run()
         await self.send(p1[1], "START_BLIND|bl_small|100")

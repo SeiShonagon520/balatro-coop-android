@@ -6,6 +6,7 @@ return function(C)
         VERSION_MISMATCH = "Mod version mismatch: both players must install the same release.",
         HOST_UNREACHABLE = "Host unreachable: ask the Host to create a room and check the IP, port and tunnel.",
         ROOM_FULL = "Room full or already playing: ask the Host to create a fresh room.",
+        MOD_PROFILE_MISMATCH = "Mods differ, need a restart, or the server cannot verify them.",
         CHECKPOINT_MISMATCH = "No matching co-op checkpoint on this device.",
         SOLO_SAVE_UNAVAILABLE = "Solo save is missing, incompatible, or too large to copy.",
         NETWORK_ERROR = "Network/dependency error: open Environment check for help.",

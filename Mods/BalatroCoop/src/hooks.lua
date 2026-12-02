@@ -48,6 +48,7 @@ return function(C)
         C.install_action_hooks()
         C.poll_network()
         C.update_solo_transfer()
+        C.mod_center.poll()
         if
             C.state.room.server_protocol == C.PROTOCOL_VERSION
             and C.state.room.tcp
@@ -58,6 +59,7 @@ return function(C)
             C.send_message("READY_SYNC")
         end
         local result = native_update(self, dt)
+        if G.STATE == G.STATES.MENU and G.MAIN_MENU_UI then C.mod_center.started() end
         if C.state.room.lobby_launched and C.state.room.tcp and not C.state.room.session_ended then
             C.cleanup_playing_ui()
             C.update_run_sync()
@@ -288,5 +290,6 @@ return function(C)
     C.install_save_hooks()
     C.install_result_hooks()
     C.install_lobby()
+    C.install_mod_center_ui()
     S.install()
 end

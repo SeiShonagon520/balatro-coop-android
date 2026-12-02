@@ -117,6 +117,8 @@ try {
 do
     local ok, err = pcall(function()
         if love and love.system and love.system.getOS() == "Android" then
+            local recovery = love.filesystem.load("Mods/BalatroCoop/src/mod_boot.lua")
+            if recovery then recovery()().boot() end
             local marker = "Mods/.bundled_bcoop___COOP_VERSION__"
             if love.filesystem.read(marker) ~= "__BUNDLE_FINGERPRINT__" or not love.filesystem.getInfo("Mods/BalatroCoop/main.lua") or not love.filesystem.getInfo("Mods/smods/version.lua") then
                 local zip_data = love.filesystem.read("BalatroCoop_Android_Mods.zip")
@@ -161,6 +163,19 @@ end
     $writer = New-Object System.IO.StreamWriter($newMainEntry.Open(), (New-Object System.Text.UTF8Encoding($false)))
     $writer.Write($newMain)
     $writer.Dispose()
+
+    # The Android loader only resolves extracted libraries named lib*.so.
+    # Retain the base package's HTTPS module as an app-local asset for Lua.
+    foreach ($entry in @{ 'arm64-v8a' = 'arm64'; 'armeabi-v7a' = 'arm' }.GetEnumerator()) {
+        $nativeHttp = $apkZip.GetEntry("lib/$($entry.Key)/https.so")
+        if (-not $nativeHttp) { throw "Base APK is missing HTTPS for $($entry.Key)" }
+        $httpAsset = $apkZip.CreateEntry("assets/mod-center-native/https-$($entry.Value).so", [System.IO.Compression.CompressionLevel]::Optimal)
+        $inputStream = $nativeHttp.Open()
+        $httpBytes = [IO.MemoryStream]::new()
+        try { $inputStream.CopyTo($httpBytes) } finally { $inputStream.Dispose() }
+        $outputStream = $httpAsset.Open()
+        try { $httpBytes.WriteTo($outputStream) } finally { $outputStream.Dispose(); $httpBytes.Dispose() }
+    }
 
     # Bundle BalatroCoop_Android_Mods.zip inside assets/
     [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($apkZip, $modsZip, "assets/BalatroCoop_Android_Mods.zip", [System.IO.Compression.CompressionLevel]::NoCompression) | Out-Null

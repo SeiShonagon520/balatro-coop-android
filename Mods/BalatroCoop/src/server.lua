@@ -110,7 +110,13 @@ return function(C)
             self:send(id, msg)
         end
     end
+    function Room:mod_profile_status()
+        if not self:both_connected() then return "WAITING" end
+        if self.clients[1].mod_profile ~= self.clients[2].mod_profile then return "MISMATCH" end
+        return "MATCH"
+    end
     function Room:snapshot()
+        self:all("MOD_PROFILE_CHECK|" .. self:mod_profile_status())
         self:all(table.concat({
             "LOBBY_STATE",
             self.stake,
@@ -176,11 +182,23 @@ return function(C)
                 self.clients[id].closing = true
                 return
             end
-            if p[3] ~= C.MOD_VERSION then
+            if p[3] ~= (C.WIRE_VERSION or C.MOD_VERSION) then
                 self:send(id, "ROOM_ERROR|VERSION_MISMATCH")
                 self.clients[id].closing = true
                 return
             end
+            local profile = p[9] or "-"
+            if profile ~= "-" and (#profile ~= 64 or profile:find("[^a-f0-9]")) then
+                self:send(id, "ROOM_ERROR|MOD_PROFILE_MISMATCH")
+                self.clients[id].closing = true
+                return
+            end
+            if self.started and profile ~= (self.run_profiles and self.run_profiles[id] or "-") then
+                self:send(id, "ROOM_ERROR|MOD_PROFILE_MISMATCH")
+                self.clients[id].closing = true
+                return
+            end
+            self.clients[id].mod_profile = profile
             self.clients[id].version = true
             self.clients[id].checkpoints = "," .. (p[4] or "") .. ","
             if self.started and (self.ended or self.completed or self.lost) then
@@ -264,6 +282,11 @@ return function(C)
             end
             return
         elseif k == "LOBBY_READY" and not self.started then
+            local status = self:mod_profile_status()
+            if p[2] == "1" and (status == "MISMATCH" or self.clients[id].mod_profile ~= "-" and status ~= "MATCH") then
+                self:send(id, "ROOM_ERROR|MOD_PROFILE_MISMATCH")
+                return
+            end
             local r = self.resume_save
             local key = r and not r.legacy and r.mode ~= "SOLO" and ("," .. r.run_id .. ":" .. r.checkpoint .. ",")
             if p[2] == "1" and r and (p[3] ~= "MATCH" or key and not self.clients[id].checkpoints:find(key, 1, true)
@@ -285,7 +308,12 @@ return function(C)
                 self:send(id, "ROOM_ERROR|Both players must be ready")
                 return
             end
+            if self:mod_profile_status() ~= "MATCH" then
+                self:send(id, "ROOM_ERROR|MOD_PROFILE_MISMATCH")
+                return
+            end
             self.started = true
+            self.run_profiles = { self.clients[1].mod_profile, self.clients[2].mod_profile }
             self.run_id = self.run_id or ("lan-" .. string.format("%.0f", socket.gettime() * 1000000))
             if self.resume_save then
                 if self.resume_save.legacy then

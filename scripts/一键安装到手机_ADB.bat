@@ -13,7 +13,7 @@ if not "%~1"=="" (
 
 rem 2. 自动在当前目录和仓库根目录查找安装包
 if not defined APK (
-    for %%F in ("%SCRIPT_DIR%BalatroCoop-*-Android.apk" "%REPO_DIR%BalatroCoop-*-Android.apk" "%SCRIPT_DIR%Balatro-Lovely-Android.apk" "%REPO_DIR%Balatro-Lovely-Android.apk" "%SCRIPT_DIR%*.apk" "%REPO_DIR%*.apk") do (
+    for %%F in ("%SCRIPT_DIR%BalatroCoop-0.4.0-Android.apk" "%REPO_DIR%BalatroCoop-0.4.0-Android.apk" "%SCRIPT_DIR%BalatroCoop-*-Android.apk" "%REPO_DIR%BalatroCoop-*-Android.apk" "%SCRIPT_DIR%Balatro-Lovely-Android.apk" "%REPO_DIR%Balatro-Lovely-Android.apk" "%SCRIPT_DIR%*.apk" "%REPO_DIR%*.apk") do (
         if not defined APK if exist "%%~fF" set "APK=%%~fF"
     )
 )
@@ -29,7 +29,7 @@ if not defined APK (
     echo [提示] 未在脚本目录找到 APK 安装包。
     echo.
     echo 使用方法（任选其一）：
-    echo   1. 把下载好的 BalatroCoop-0.3.0-Android.apk 放到本脚本同一文件夹，再双击运行；
+    echo   1. 把下载好的 BalatroCoop-0.4.0-Android.apk 放到本脚本同一文件夹，再双击运行；
     echo   2. 直接把 APK 文件拖动到本脚本图标上松手；
     echo   3. 最简单：直接把 APK 发到手机上，点开安装即可（无需电脑）。
     echo.
