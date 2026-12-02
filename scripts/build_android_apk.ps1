@@ -20,7 +20,8 @@ param(
     [string]$OutApk = (Join-Path (Get-Location) "Balatro-Lovely-Android.apk"),
     [string]$AndroidBuildTools = "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0",
     [string]$KeystorePath = (Join-Path $env:TEMP "balatro_local_debug.keystore"),
-    [string]$KeystorePass = "balatro123"
+    [string]$KeystorePass = "balatro123",
+    [int]$AndroidVersionCode
 )
 
 $ErrorActionPreference = "Stop"
@@ -85,6 +86,18 @@ try {
     $apkZip = [System.IO.Compression.ZipFile]::Open($unsignedApk, [System.IO.Compression.ZipArchiveMode]::Update)
     # Remove old signatures
     @($apkZip.Entries | Where-Object { $_.FullName -match '^META-INF/.*\.(SF|RSA|DSA)$|^META-INF/MANIFEST\.MF$' }) | ForEach-Object { $_.Delete() }
+
+    # Keep Android's displayed version aligned with the bundled mod release.
+    $manifest = $apkZip.GetEntry("AndroidManifest.xml")
+    if (-not $manifest) { throw "Base APK is missing AndroidManifest.xml" }
+    $manifestPath = Join-Path $work "AndroidManifest.xml"
+    [System.IO.Compression.ZipFileExtensions]::ExtractToFile($manifest, $manifestPath, $true)
+    $versionArgs = @($manifestPath, $coopVersion)
+    if ($PSBoundParameters.ContainsKey("AndroidVersionCode")) { $versionArgs += @("--build", $AndroidVersionCode) }
+    & python (Join-Path $PSScriptRoot "set_android_version.py") @versionArgs
+    if ($LASTEXITCODE -ne 0) { throw "Cannot set the Android package version" }
+    $manifest.Delete()
+    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($apkZip, $manifestPath, "AndroidManifest.xml") | Out-Null
 
     # Copy game files into assets/
     $gameZip = [System.IO.Compression.ZipFile]::OpenRead($gameArchive)

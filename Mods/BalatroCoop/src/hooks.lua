@@ -165,6 +165,34 @@ return function(C)
         C.install_ready_markers()
         return native_draw(game)
     end
+    local function draw_release_credit()
+        if G.STATE ~= G.STATES.MENU or not G.MAIN_MENU_UI or G.screenwipe or G.OVERLAY_MENU then
+            return
+        end
+        local font = G.FONTS and G.FONTS[2] and G.FONTS[2].FONT
+        if not font then return end
+
+        local lg = love.graphics
+        local width, height = lg.getDimensions()
+        local credit = C.is_zh() and "安卓移植：诺子小姐" or "Android port: 诺子小姐"
+        local label = "BalatroCoop v" .. C.MOD_VERSION .. "  ·  " .. credit
+        local scale = math.max(10, math.floor(height * 0.024)) / font:getHeight()
+        local pad = math.max(5, math.floor(height * 0.009))
+        local x = width - math.floor(height * 0.11) - font:getWidth(label) * scale
+        local y = math.floor(height * 0.112)
+
+        lg.push("all")
+        lg.origin()
+        lg.setShader()
+        lg.setFont(font)
+        lg.setColor(0.06, 0.1, 0.13, 0.87)
+        lg.rectangle("fill", x - pad, y - pad, font:getWidth(label) * scale + 2 * pad,
+            font:getHeight() * scale + 2 * pad, pad, pad)
+        lg.setColor(1, 0.89, 0.69, 1)
+        lg.print(label, x, y, 0, scale, scale)
+        lg.pop()
+    end
+
     function Game:draw()
         if S.visible() and not G.OVERLAY_MENU and not G.screenwipe then
             S.draw_native_background(draw, self)
@@ -188,6 +216,7 @@ return function(C)
         elseif N.cursor_mode() == "BLIND" then
             N.draw_cursor("BLIND", false)
         end
+        draw_release_credit()
         if C.draw_reconnect_banner then
             C.draw_reconnect_banner()
         end

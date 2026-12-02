@@ -68,6 +68,7 @@ On Android, open **Mods → Discover & manage** to browse Thunderstore. Search b
 
 > [!IMPORTANT]
 > - **In-place upgrade**: 0.4.0 uses the same signing key as the official 0.3.0 release. The upgrade was tested on an Android emulator. Keep the old installation and back up saves if it was signed with a different key.
+> - **Version and credits**: Android app info and the in-game watermark both show `0.4.0`. The main menu credits 诺子小姐 for the Android port.
 > - **Page-size compatibility**: Tested on **4 KB page-size** Android environments; the base package's native libraries failed to load in **16 KB page-size** test environments.
 
 **Version matrix**: `Balatro 1.0.1o-FULL` · `BalatroCoop 0.4.0` · `Steamodded 26.829.0` · `Lovely 0.10.0` (Android) · Protocol **`BCOOP_3`** (must match across both players and any dedicated server).
@@ -165,7 +166,7 @@ Verify that (1) both devices are on the same Wi-Fi without AP isolation (try a p
 
 ### Build the APK
 
-Use your legally purchased `Balatro.exe`, a [Lovely Mobile Maker base APK](https://github.com/WilsontheWolf/lovely-mobile-maker), [Steamodded](https://github.com/Steamodded/smods), and Android SDK Build-Tools. In Windows PowerShell:
+Use your legally purchased `Balatro.exe`, a [Lovely Mobile Maker base APK](https://github.com/WilsontheWolf/lovely-mobile-maker), [Steamodded](https://github.com/Steamodded/smods), Python 3, and Android SDK Build-Tools. In Windows PowerShell:
 
 ```powershell
 .\scripts\build_android_apk.ps1 -BaseApk ".\base.apk" -BalatroDir "D:\Balatro" -SmodsDir "D:\smods" -OutApk ".\BalatroCoop.apk"
@@ -183,6 +184,8 @@ Requires Python 3.10 or later. Reuse the same SQLite file across restarts. See [
 
 ## Credits and License
 
-**MAVU** created the original BalatroCoop mod. This repository maintains the Android port, touch controls, Chinese localization, and dedicated server. Balatro belongs to its respective rights holders.
+**MAVU** created the original BalatroCoop mod. **诺子小姐** maintains this repository's Android port, touch controls, Chinese localization, and dedicated server. Balatro belongs to its respective rights holders.
 
 [Mod license (MIT)](Mods/BalatroCoop/LICENSE) · [Third-party notices](Mods/BalatroCoop/THIRD_PARTY_NOTICES.md) · [Changelog](Mods/BalatroCoop/CHANGELOG.md) · [Report an issue](https://github.com/SeiShonagon520/balatro-coop-android/issues)
+
+[Preview version watermark and port credits](docs/images/09-release-watermark.png)

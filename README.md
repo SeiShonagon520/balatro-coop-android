@@ -69,6 +69,7 @@
 
 > [!IMPORTANT]
 > - **覆盖更新**：0.4.0 延用正式 0.3.0 签名。已在安卓模拟器验证可覆盖正式 0.3.0。签名不同的旧包请先保留旧安装并备份存档。
+> - **系统版本**：安卓应用信息与游戏主菜单均显示 `0.4.0`，主菜单同时标注安卓移植署名「诺子小姐」。
 > - **系统页大小兼容**：整合 APK 已在 **4 KB 页大小**安卓环境验证；底包原生库在 **16 KB 页大小**测试环境启动失败。
 
 **版本基线**：`Balatro 1.0.1o-FULL` · `BalatroCoop 0.4.0` · `Steamodded 26.829.0` · `Lovely 0.10.0`（安卓）· 联机协议 **`BCOOP_3`**（双方与房间服需保持一致）。
@@ -195,7 +196,7 @@
 
 ### 自行构建 APK
 
-准备你合法购买的 `Balatro.exe`、[Lovely Mobile Maker 底包](https://github.com/WilsontheWolf/lovely-mobile-maker)、[Steamodded](https://github.com/Steamodded/smods) 和 Android SDK Build-Tools。在 Windows PowerShell 中执行：
+准备你合法购买的 `Balatro.exe`、[Lovely Mobile Maker 底包](https://github.com/WilsontheWolf/lovely-mobile-maker)、[Steamodded](https://github.com/Steamodded/smods) 、Python 3 和 Android SDK Build-Tools。在 Windows PowerShell 中执行：
 
 ```powershell
 .\scripts\build_android_apk.ps1 -BaseApk ".\base.apk" -BalatroDir "D:\Balatro" -SmodsDir "D:\smods" -OutApk ".\BalatroCoop.apk"
@@ -213,7 +214,7 @@ python3 scripts/balatro_coop_server.py --port 47291 --checkpoint-file /your/pers
 
 ## 致谢与协议
 
-原版双人合作 Mod 由 **MAVU** 开发。本仓库维护安卓移植、触屏适配、中文本地化及独立房间服。游戏《Balatro》的著作权归原权利方所有。
+原版双人合作 Mod 由 **MAVU** 开发。**诺子小姐** 维护本仓库的安卓移植、触屏适配、中文本地化及独立房间服。游戏《Balatro》的著作权归原权利方所有。
 
 [Mod 许可证 (MIT)](Mods/BalatroCoop/LICENSE) · [第三方声明](Mods/BalatroCoop/THIRD_PARTY_NOTICES.md) · [更新日志](Mods/BalatroCoop/CHANGELOG.md) · [提交 Issue / 反馈问题](https://github.com/SeiShonagon520/balatro-coop-android/issues)
 
@@ -222,3 +223,5 @@ python3 scripts/balatro_coop_server.py --port 47291 --checkpoint-file /your/pers
 <div align="center">
   如果这个项目帮到你和朋友愉快开黑，欢迎点一个 <b>Star</b> 支持一下！
 </div>
+
+[查看版本与移植署名](docs/images/09-release-watermark.png)
