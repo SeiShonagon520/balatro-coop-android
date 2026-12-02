@@ -2,67 +2,148 @@
 
 # Balatro Co-op for Android
 
-**Play blinds together across Android and Windows, share a shop, and resume from a common checkpoint.**
+**Play blinds together across Android and Windows, share a shop, reconnect mid-run, and resume from a shared checkpoint.**
 
-[![Quark Netdisk Mirror](https://img.shields.io/badge/Quark_Netdisk-CN_Mirror-FF6A00?style=for-the-badge)](https://pan.quark.cn/s/6b6262d9fd8d)
-[![Download Android APK](https://img.shields.io/badge/GitHub-Android_APK-238636?style=for-the-badge&logo=android&logoColor=white)](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Android.apk)
-[![Download Mod](https://img.shields.io/badge/GitHub-Mod_Update-1f6feb?style=for-the-badge)](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Mod.zip)
-[![Release v0.3.0](https://img.shields.io/badge/Release-v0.3.0-8957e5?style=for-the-badge)](https://github.com/SeiShonagon520/balatro-coop-android/releases/tag/v0.3.0)
+<p>
+  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Android.apk"><img src="https://img.shields.io/badge/GitHub-Android_APK-238636?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK"></a>
+  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Mod.zip"><img src="https://img.shields.io/badge/GitHub-PC_/_Mod_Update-1f6feb?style=for-the-badge" alt="Download Mod Update"></a>
+  <a href="https://pan.quark.cn/s/6b6262d9fd8d"><img src="https://img.shields.io/badge/Quark_Netdisk-CN_Mirror-FF6A00?style=for-the-badge" alt="Quark Netdisk Mirror"></a>
+</p>
 
-[简体中文](README.md) · English
+<p>
+  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/latest"><img src="https://img.shields.io/github/v/release/SeiShonagon520/balatro-coop-android?label=Release&color=8957e5&style=flat-square" alt="Latest Release"></a>
+  <img src="https://img.shields.io/badge/Platform-Android%20%7C%20Windows-0ea5e9?style=flat-square" alt="Platform">
+  <img src="https://img.shields.io/badge/Protocol-BCOOP__3-10b981?style=flat-square" alt="Protocol">
+  <a href="https://github.com/SeiShonagon520/balatro-coop-android/stargazers"><img src="https://img.shields.io/github/stars/SeiShonagon520/balatro-coop-android?style=flat-square&color=f59e0b" alt="GitHub Stars"></a>
+  <a href="Mods/BalatroCoop/LICENSE"><img src="https://img.shields.io/badge/License-MIT-64748b?style=flat-square" alt="License"></a>
+</p>
+
+<p>
+  <a href="README.md">简体中文</a> · <b>English</b>
+</p>
+
+<p>
+  <a href="#highlights">Highlights</a> ·
+  <a href="#download">Download</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#helper-scripts">Helper Scripts</a> ·
+  <a href="#reconnect-and-restore">Reconnect &amp; Restore</a> ·
+  <a href="#faq">FAQ</a>
+</p>
 
 <img src="docs/images/01-main-menu.png" alt="Balatro Android main menu with a co-op entry" width="860">
 
 </div>
 
-## Download and install
+---
 
-- **GitHub Releases**: [Android APK](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Android.apk) · [Mod update ZIP](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Mod.zip)
-- **Quark Netdisk (Fast mirror in China)**: [Download from Quark](https://pan.quark.cn/s/6b6262d9fd8d) (Quark App share code: `/~292c3chkCA~:/`)
+## Highlights
 
-| What you want to do | File to use |
-| --- | --- |
-| Install from scratch on Android | **Android APK**. No root required. First launch extracts the bundled mods and exits once. Open the app again. |
-| Update an existing install or join from Windows | **Mod update ZIP**. Back up saves, close the game, and replace the `Mods/BalatroCoop` folder. The PC game needs Steamodded and Lovely. |
+- **Zero-root all-in-one Android APK**: Bundles Lovely, Steamodded, and BalatroCoop inside one APK—no root or external file manager required.
+- **Android × Windows cross-play**: Host directly over the same Wi-Fi / mobile hotspot, or play remotely through a self-hosted dedicated room server.
+- **Built for touchscreens**: On-screen IPv4/port keypad, clipboard paste support, and drag-to-sell onto the right-hand sell zone.
+- **Co-op scoring & shared shop**: Combine scores to clear blinds while shopping from shared stock with separate wallets and inventories.
+- **Reconnect & shared checkpoints**: Auto-rejoin brief drops, resume from the latest dual-confirmed checkpoint, or start co-op from a solo save.
+- **One-click helper scripts**: Ready-to-use scripts for USB ADB installation, Windows PC mod backup/install, and dedicated server launch.
+
+## Download
+
+| Goal | File | Links |
+| --- | --- | --- |
+| **Fresh install on Android** (no root) | `BalatroCoop-0.3.0-Android.apk` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Android.apk) · [Quark Netdisk (CN)](https://pan.quark.cn/s/6b6262d9fd8d) |
+| **Update existing install / join from Windows** | `BalatroCoop-0.3.0-Mod.zip` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Mod.zip) · [Quark Netdisk (CN)](https://pan.quark.cn/s/6b6262d9fd8d) |
+
+> [!TIP]
+> **China mirror (Quark Netdisk)**: Open [pan.quark.cn/s/6b6262d9fd8d](https://pan.quark.cn/s/6b6262d9fd8d) or copy `/~292c3chkCA~:/` into the Quark App.
 
 > [!IMPORTANT]
-> **Keep your old installation and saves until you have a backup.** This release has a new signing key, so it cannot update a build signed with a different key. Use the ZIP if you can access the installed game's `Mods` folder.
->
-> The APK was tested on an Android emulator with **4 KB pages**. The base package's native libraries failed to load in the **16 KB** test environment.
+> - **Back up saves before reinstalling**: `v0.3.0` uses a new signing key and cannot install over an older APK signed with a different key. Use the Mod ZIP if you can access `Mods/BalatroCoop` directly.
+> - **Page-size compatibility**: Tested on **4 KB page-size** Android environments; the base package's native libraries failed to load in **16 KB page-size** test environments.
 
-**Versions**: Balatro `1.0.1o-FULL` · BalatroCoop `0.3.0` · Steamodded `26.829.0` · Lovely `0.10.0` (Android). Both players and the dedicated server must use **`BCOOP_3`**.
+**Version matrix**: `Balatro 1.0.1o-FULL` · `BalatroCoop 0.3.0` · `Steamodded 26.829.0` · `Lovely 0.10.0` (Android) · Protocol **`BCOOP_3`** (must match across both players and any dedicated server).
 
-## Quick-start helper scripts
+## Quick Start
 
-| Script | Platform | Purpose |
-| --- | --- | --- |
-| [`scripts/一键安装到手机_ADB.bat`](scripts/一键安装到手机_ADB.bat) | Windows | Install the APK over USB via ADB and trigger first-launch mod extraction (supports drag-and-drop APK) |
-| [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) | Windows | Back up your existing PC `BalatroCoop` mod & Profile 1 save, then install/update from ZIP or repo |
-| [`scripts/一键启动房间服.bat`](scripts/一键启动房间服.bat) | Windows | Check Python 3.10+, print local LAN IPv4 addresses, and launch the dedicated room server |
-| [`scripts/start_server.sh`](scripts/start_server.sh) | Linux / macOS | One-command launcher for the dedicated room server (defaults to TCP port `47291`) |
+### 1. Install on Android or Windows
 
-## Start a co-op run
+- **Android (phone only)**: Install `BalatroCoop-0.3.0-Android.apk`. On first launch it extracts bundled mods and exits once (1–2s)—open the app a second time to start playing.
+- **Android (PC USB one-click)**: Enable USB debugging, connect your phone, and drag the APK onto [`scripts/一键安装到手机_ADB.bat`](scripts/一键安装到手机_ADB.bat).
+- **Windows PC**: Close Balatro (requires Lovely + Steamodded) and drag `BalatroCoop-0.3.0-Mod.zip` onto [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) to auto-backup and install.
 
-1. Connect to the same Wi-Fi or mobile hotspot. P1 opens **Co-op / LAN → Create room** and shares the displayed address.
-2. P2 uses the touch keypad or pastes the address and chooses **Join room**. For a self-hosted dedicated server (launched via `scripts/一键启动房间服.bat` or `scripts/start_server.sh`), both players join its address.
-3. Choose your decks and ready up. P1 selects **Start together**. You combine scores on each blind and shop from shared stock with separate wallets. To sell an eligible card, drag it into the sell box on the right.
+### 2. Start a co-op run
+
+1. **Same Wi-Fi / mobile hotspot (easiest)**: P1 opens **Co-op / LAN → Create room** and shares the displayed `IP:port`. P2 enters or pastes the address and selects **Join room**.
+2. **Remote play (optional dedicated server)**: Launch `scripts/一键启动房间服.bat` (Windows) or `bash scripts/start_server.sh` (Linux/macOS), expose TCP port `47291`, and have **both** players choose **Join room** with the server's `IP:47291`.
+3. Pick your decks, ready up, and let P1 select **Start together**. Drag any eligible card into the right-hand sell box to sell it.
+
+### Screenshots
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="docs/images/04-keypad.png" alt="Touch keypad for the IPv4 address and port"><br>Touch keypad</td>
-<td width="50%" align="center"><img src="docs/images/06-shared-shop.png" alt="Shared co-op shop and separate card inventories"><br>Shared shop</td>
+<td width="50%" align="center"><img src="docs/images/04-keypad.png" alt="Touch keypad for the IPv4 address and port"><br><b>Touch keypad</b> · Enter or paste IPv4 &amp; port</td>
+<td width="50%" align="center"><img src="docs/images/06-shared-shop.png" alt="Shared co-op shop and separate card inventories"><br><b>Shared shop</b> · Shared stock, separate wallets</td>
 </tr>
 </table>
 
-## Reconnect and restore
+<details>
+<summary><b>More screenshots (Lobby / Room Ready / Environment Check)</b></summary>
+<br>
+<table>
+<tr>
+<td width="33%" align="center"><img src="docs/images/03-lobby.png" alt="Co-op lobby"><br>Co-op lobby</td>
+<td width="33%" align="center"><img src="docs/images/05-room-connected.png" alt="Room ready screen"><br>Room &amp; custom seed</td>
+<td width="33%" align="center"><img src="docs/images/02-env-check.png" alt="Built-in environment diagnostics"><br>Environment check</td>
+</tr>
+</table>
+</details>
 
-- **Brief disconnection**: The client attempts to rejoin the running game if the room is still active.
-- **After leaving or restarting**: Both players return to the lobby. Original P1 selects **Resume co-op save**. Both ready up, then P1 chooses **Resume together** to load the newest checkpoint both devices have. For old co-op saves, each player needs the matching `save.jkr` and `balatro_coop_save.lua`.
-- **Start co-op from a solo save**: P1 can select **Import solo save**. Each player gets a copy of the same progress. Supported saves use the same game version and are at blind selection, the shop, or hand selection. The source save stays available.
-- **Dedicated-server recovery**: If a run stalls or your partner is still in the old room, choose **Recover from a shared checkpoint**. Progress after that checkpoint is rolled back. The server records checkpoints only after both clients confirm their local writes. Decks, items, and money stay on each device.
+## Helper Scripts
+
+| Script | Platform | Purpose |
+| --- | --- | --- |
+| [`scripts/一键安装到手机_ADB.bat`](scripts/一键安装到手机_ADB.bat) | Windows | Install the APK over USB via ADB and trigger first-launch mod extraction (drag-and-drop supported) |
+| [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) | Windows | Back up existing PC `BalatroCoop` mod & Profile 1 save, then install/update from ZIP or repo |
+| [`scripts/一键启动房间服.bat`](scripts/一键启动房间服.bat) | Windows | Check Python 3.10+, print local LAN IPv4 addresses, and launch the dedicated room server |
+| [`scripts/start_server.sh`](scripts/start_server.sh) | Linux / macOS | One-command launcher for the dedicated room server (defaults to TCP port `47291`) |
+
+## Reconnect and Restore
+
+| Scenario | How it works |
+| --- | --- |
+| **Brief disconnection** | If the game and room are still running, the client automatically attempts to rejoin the active run. |
+| **After leaving or restarting** | Both players return to the lobby; P1 chooses **Resume co-op save**, both ready up, and P1 selects **Resume together** to load the newest common checkpoint. |
+| **Start co-op from a solo save** | P1 selects **Import solo save** (supported at blind selection, shop, or hand selection on the same game version). Each player gets a copy; the solo save remains intact. |
+| **Dedicated-server recovery** | Choose **Recover from a shared checkpoint** if a run stalls. Checkpoints are recorded only after both clients confirm disk writes; decks, items, and money remain local. |
+
+## FAQ
 
 <details>
-<summary><b>Build your own APK or run a dedicated server manually</b></summary>
+<summary><b>1. The app closed immediately on the very first launch—is that a crash?</b></summary>
+<br>
+No, that is expected. First launch extracts the bundled Steamodded and BalatroCoop mods into app storage and exits once. Open the app again to play.
+</details>
+
+<details>
+<summary><b>2. Android says the package conflicts with an existing signature.</b></summary>
+<br>
+Back up your saves, uninstall the older differently signed build, and install this APK—or update <code>Mods/BalatroCoop</code> directly using the Mod ZIP.
+</details>
+
+<details>
+<summary><b>3. My partner cannot connect to my room.</b></summary>
+<br>
+Verify that (1) both devices are on the same Wi-Fi without AP isolation (try a phone hotspot), (2) both sides run <code>v0.3.0</code> / <code>BCOOP_3</code>, and (3) TCP port <code>47291</code> is allowed through the firewall when using a dedicated server.
+</details>
+
+<details>
+<summary><b>4. Advanced: Architecture, Building the APK, and Manual Dedicated Server</b></summary>
+<br>
+
+### Architecture
+
+<p align="center">
+  <img src="docs/images/architecture-en.svg" alt="Balatro Co-op Architecture Diagram" width="820">
+</p>
 
 ### Build the APK
 
@@ -72,20 +153,18 @@ Use your legally purchased `Balatro.exe`, a [Lovely Mobile Maker base APK](https
 .\scripts\build_android_apk.ps1 -BaseApk ".\base.apk" -BalatroDir "D:\Balatro" -SmodsDir "D:\smods" -OutApk ".\BalatroCoop.apk"
 ```
 
-### Run a dedicated server
+### Run a dedicated server manually
 
 ```bash
 python3 scripts/balatro_coop_server.py --port 47291 --checkpoint-file /your/persistent/path/checkpoints.sqlite3
 ```
 
-Requires Python 3.10 or later. Reuse the same database after restarts. Players join the address and port of the server you set up. On the same LAN, either player can also host directly.
-
-[Architecture](docs/images/architecture-en.svg) · [Protocol integration tests](tests/test_dedicated.py)
+Requires Python 3.10 or later. Reuse the same SQLite file across restarts. See [`tests/test_dedicated.py`](tests/test_dedicated.py) for protocol integration tests.
 
 </details>
 
-## Credits
+## Credits and License
 
-**MAVU** created the original BalatroCoop mod. This repository maintains the Android port, touch controls, and dedicated server. Balatro belongs to its respective rights holders.
+**MAVU** created the original BalatroCoop mod. This repository maintains the Android port, touch controls, Chinese localization, and dedicated server. Balatro belongs to its respective rights holders.
 
-[Mod license](Mods/BalatroCoop/LICENSE) · [Third-party notices](Mods/BalatroCoop/THIRD_PARTY_NOTICES.md) · [Changelog](Mods/BalatroCoop/CHANGELOG.md) · [Report an issue](https://github.com/SeiShonagon520/balatro-coop-android/issues)
+[Mod license (MIT)](Mods/BalatroCoop/LICENSE) · [Third-party notices](Mods/BalatroCoop/THIRD_PARTY_NOTICES.md) · [Changelog](Mods/BalatroCoop/CHANGELOG.md) · [Report an issue](https://github.com/SeiShonagon520/balatro-coop-android/issues)
