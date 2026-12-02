@@ -4,8 +4,9 @@
 
 **Play blinds together across Android and Windows, share a shop, and resume from a common checkpoint.**
 
-[![Download Android APK](https://img.shields.io/badge/Download-Android_APK-238636?style=for-the-badge&logo=android&logoColor=white)](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Android.apk)
-[![Download Mod](https://img.shields.io/badge/Download-Mod_Update-1f6feb?style=for-the-badge)](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Mod.zip)
+[![Quark Netdisk Mirror](https://img.shields.io/badge/Quark_Netdisk-CN_Mirror-FF6A00?style=for-the-badge)](https://pan.quark.cn/s/6b6262d9fd8d)
+[![Download Android APK](https://img.shields.io/badge/GitHub-Android_APK-238636?style=for-the-badge&logo=android&logoColor=white)](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Android.apk)
+[![Download Mod](https://img.shields.io/badge/GitHub-Mod_Update-1f6feb?style=for-the-badge)](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Mod.zip)
 [![Release v0.3.0](https://img.shields.io/badge/Release-v0.3.0-8957e5?style=for-the-badge)](https://github.com/SeiShonagon520/balatro-coop-android/releases/tag/v0.3.0)
 
 [简体中文](README.md) · English
@@ -16,9 +17,12 @@
 
 ## Download and install
 
+- **GitHub Releases**: [Android APK](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Android.apk) · [Mod update ZIP](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.3.0/BalatroCoop-0.3.0-Mod.zip)
+- **Quark Netdisk (Fast mirror in China)**: [Download from Quark](https://pan.quark.cn/s/6b6262d9fd8d) (Quark App share code: `/~292c3chkCA~:/`)
+
 | What you want to do | File to use |
 | --- | --- |
-| Install from scratch on Android | **Android APK**. No root required. First launch installs the bundled mods and exits. Open the app again. |
+| Install from scratch on Android | **Android APK**. No root required. First launch extracts the bundled mods and exits once. Open the app again. |
 | Update an existing install or join from Windows | **Mod update ZIP**. Back up saves, close the game, and replace the `Mods/BalatroCoop` folder. The PC game needs Steamodded and Lovely. |
 
 > [!IMPORTANT]
@@ -28,10 +32,19 @@
 
 **Versions**: Balatro `1.0.1o-FULL` · BalatroCoop `0.3.0` · Steamodded `26.829.0` · Lovely `0.10.0` (Android). Both players and the dedicated server must use **`BCOOP_3`**.
 
+## Quick-start helper scripts
+
+| Script | Platform | Purpose |
+| --- | --- | --- |
+| [`scripts/一键安装到手机_ADB.bat`](scripts/一键安装到手机_ADB.bat) | Windows | Install the APK over USB via ADB and trigger first-launch mod extraction (supports drag-and-drop APK) |
+| [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) | Windows | Back up your existing PC `BalatroCoop` mod & Profile 1 save, then install/update from ZIP or repo |
+| [`scripts/一键启动房间服.bat`](scripts/一键启动房间服.bat) | Windows | Check Python 3.10+, print local LAN IPv4 addresses, and launch the dedicated room server |
+| [`scripts/start_server.sh`](scripts/start_server.sh) | Linux / macOS | One-command launcher for the dedicated room server (defaults to TCP port `47291`) |
+
 ## Start a co-op run
 
 1. Connect to the same Wi-Fi or mobile hotspot. P1 opens **Co-op / LAN → Create room** and shares the displayed address.
-2. P2 uses the touch keypad or pastes the address and chooses **Join room**. For a self-hosted dedicated server, both players join its address.
+2. P2 uses the touch keypad or pastes the address and chooses **Join room**. For a self-hosted dedicated server (launched via `scripts/一键启动房间服.bat` or `scripts/start_server.sh`), both players join its address.
 3. Choose your decks and ready up. P1 selects **Start together**. You combine scores on each blind and shop from shared stock with separate wallets. To sell an eligible card, drag it into the sell box on the right.
 
 <table>
@@ -49,7 +62,7 @@
 - **Dedicated-server recovery**: If a run stalls or your partner is still in the old room, choose **Recover from a shared checkpoint**. Progress after that checkpoint is rolled back. The server records checkpoints only after both clients confirm their local writes. Decks, items, and money stay on each device.
 
 <details>
-<summary><b>Build your own APK or run a dedicated server</b></summary>
+<summary><b>Build your own APK or run a dedicated server manually</b></summary>
 
 ### Build the APK
 
