@@ -1,4 +1,4 @@
-"""Set the version attributes on an Android binary XML manifest."""
+"""Set version and launcher-label attributes on an Android binary XML manifest."""
 
 import argparse
 from pathlib import Path
@@ -28,17 +28,17 @@ def chunks(data):
         offset += size
 
 
-def add_version_string(pool, version):
+def add_text(pool, value):
     header = u16(pool, 2)
     count, _, flags, strings, styles = struct.unpack_from("<5I", pool, 8)
-    if version.isascii() and len(version) < 128:
-        encoded = version.encode("ascii")
+    if value.isascii() and 0 < len(value) < 128:
+        encoded = value.encode("ascii")
         if flags & 0x100:
             entry = bytes([len(encoded), len(encoded)]) + encoded + b"\0"
         else:
-            entry = struct.pack("<H", len(encoded)) + version.encode("utf-16le") + b"\0\0"
+            entry = struct.pack("<H", len(encoded)) + value.encode("utf-16le") + b"\0\0"
     else:
-        raise ValueError("Version name must be short ASCII")
+        raise ValueError("Manifest text must be short ASCII")
 
     offset_table_end = header + 4 * count
     data_end = styles or len(pool)
@@ -60,7 +60,23 @@ def add_version_string(pool, version):
     return updated, count
 
 
-def patch_manifest(original, version, build):
+def element_attributes(manifest, offset, resource_map):
+    map_start, map_count = resource_map
+    first_attr, attr_size, attr_count = struct.unpack_from("<3H", manifest, offset + 8)
+    if attr_count == 0:
+        return {}
+    if attr_size < 20:
+        raise ValueError("Invalid Android manifest attribute size")
+    attrs = {}
+    for index in range(attr_count):
+        attr = offset + first_attr + index * attr_size
+        name = u32(manifest, attr + 4)
+        if name < map_count:
+            attrs[u32(manifest, map_start + 4 * name)] = attr
+    return attrs
+
+
+def patch_manifest(original, version, build, label=None):
     if u16(original, 0) != 3 or u32(original, 4) != len(original):
         raise ValueError("Expected a binary Android manifest")
     manifest = bytearray(original)
@@ -76,17 +92,7 @@ def patch_manifest(original, version, build):
     if pool is None or resource_map is None or root is None:
         raise ValueError("Android manifest is missing version metadata")
     pool_start, pool_size = pool
-    map_start, map_count = resource_map
-    first_attr, attr_size, attr_count = struct.unpack_from("<3H", manifest, root + 8)
-    if attr_size < 20:
-        raise ValueError("Invalid Android manifest attribute size")
-    attrs = {}
-    for index in range(attr_count):
-        attr = root + first_attr + index * attr_size
-        name = u32(manifest, attr + 4)
-        if name < map_count:
-            resource = u32(manifest, map_start + 4 * name)
-            attrs[resource] = attr
+    attrs = element_attributes(manifest, root, resource_map)
     try:
         code_attr = attrs[0x0101021B]
         name_attr = attrs[0x0101021C]
@@ -96,7 +102,24 @@ def patch_manifest(original, version, build):
         raise ValueError("Choose an Android build number above the base versionCode")
     if manifest[name_attr + 15] != 3:
         raise ValueError("The base APK versionName must be a literal string")
-    new_pool, version_index = add_version_string(manifest[pool_start:pool_start + pool_size], version)
+    new_pool, version_index = add_text(manifest[pool_start:pool_start + pool_size], version)
+    if label is not None:
+        label_attrs = []
+        for kind, header, offset, _ in chunks(manifest):
+            if kind == 0x102:
+                attr = element_attributes(manifest, offset + header, resource_map).get(0x01010001)
+                if attr is not None:
+                    label_attrs.append(attr)
+        if not label_attrs:
+            raise ValueError("The base APK is missing an application label")
+        original_label = manifest[label_attrs[0] + 15], u32(manifest, label_attrs[0] + 16)
+        new_pool, label_index = add_text(new_pool, label)
+        # The base application and its launcher activity use the same original label.
+        for attr in label_attrs:
+            if (manifest[attr + 15], u32(manifest, attr + 16)) == original_label:
+                manifest[attr + 15] = 3
+                set_u32(manifest, attr + 8, label_index)
+                set_u32(manifest, attr + 16, label_index)
     set_u32(manifest, code_attr + 8, 0xFFFFFFFF)
     set_u32(manifest, code_attr + 16, build)
     set_u32(manifest, name_attr + 8, version_index)
@@ -111,6 +134,7 @@ def main():
     parser.add_argument("manifest", type=Path)
     parser.add_argument("version")
     parser.add_argument("--build", type=int)
+    parser.add_argument("--label", help="Replace the shared application and launcher-activity label")
     args = parser.parse_args()
     match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-[a-zA-Z0-9.-]+)?", args.version)
     if not match:
@@ -121,7 +145,7 @@ def main():
     build = args.build if args.build is not None else major * 1_000_000 + minor * 10_000 + patch * 100
     if not 1 <= build <= 2_100_000_000:
         parser.error("Android build number is out of range")
-    args.manifest.write_bytes(patch_manifest(args.manifest.read_bytes(), args.version, build))
+    args.manifest.write_bytes(patch_manifest(args.manifest.read_bytes(), args.version, build, args.label))
 
 
 if __name__ == "__main__":

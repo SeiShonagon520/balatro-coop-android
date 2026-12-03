@@ -22,6 +22,7 @@ param(
     [string]$AndroidNdk = "$env:LOCALAPPDATA\Android\Sdk\ndk\30.0.15729638",
     [string]$KeystorePath = (Join-Path $env:TEMP "balatro_local_debug.keystore"),
     [string]$KeystorePass = "balatro123",
+    [string]$LauncherIcon,
     [int]$AndroidVersionCode
 )
 
@@ -93,12 +94,32 @@ try {
     if (-not $manifest) { throw "Base APK is missing AndroidManifest.xml" }
     $manifestPath = Join-Path $work "AndroidManifest.xml"
     [System.IO.Compression.ZipFileExtensions]::ExtractToFile($manifest, $manifestPath, $true)
-    $versionArgs = @($manifestPath, $coopVersion)
+    $versionArgs = @($manifestPath, $coopVersion, "--label", "Balatro")
     if ($PSBoundParameters.ContainsKey("AndroidVersionCode")) { $versionArgs += @("--build", $AndroidVersionCode) }
     & python (Join-Path $PSScriptRoot "set_android_version.py") @versionArgs
     if ($LASTEXITCODE -ne 0) { throw "Cannot set the Android package version" }
     $manifest.Delete()
     [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($apkZip, $manifestPath, "AndroidManifest.xml") | Out-Null
+
+    $launcherSource = $LauncherIcon
+    $originalGame = Join-Path $BalatroDir "Balatro.exe"
+    if (-not $launcherSource -and (Test-Path -LiteralPath $originalGame -PathType Leaf)) {
+        $launcherSource = $originalGame
+    }
+    if ($launcherSource) {
+        $launcherDir = Join-Path $work "launcher"
+        & python (Join-Path $PSScriptRoot "prepare_android_launcher.py") $launcherSource $launcherDir
+        if ($LASTEXITCODE -ne 0) { throw "Cannot prepare the original launcher icon" }
+        foreach ($density in @("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")) {
+            $resource = "res/drawable-$density-v4/love.png"
+            $iconEntry = $apkZip.GetEntry($resource)
+            if (-not $iconEntry) { throw "Base APK is missing launcher drawable $resource" }
+            $iconEntry.Delete()
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $apkZip, (Join-Path $launcherDir "$density.png"), $resource
+            ) | Out-Null
+        }
+    }
 
     # Copy game files into assets/
     $gameZip = [System.IO.Compression.ZipFile]::OpenRead($gameArchive)
@@ -132,7 +153,7 @@ do
     local ok, err = pcall(function()
         if love and love.system and love.system.getOS() == "Android" then
             local recovery = love.filesystem.load("Mods/BalatroCoop/src/mod_boot.lua")
-            if recovery then recovery()().boot() end
+            if recovery and recovery()().boot() then os.exit(0) end
             local marker = "Mods/.bundled_bcoop___COOP_VERSION__"
             if love.filesystem.read(marker) ~= "__BUNDLE_FINGERPRINT__" or not love.filesystem.getInfo("Mods/BalatroCoop/main.lua") or not love.filesystem.getInfo("Mods/smods/version.lua") then
                 local zip_data = love.filesystem.read("BalatroCoop_Android_Mods.zip")

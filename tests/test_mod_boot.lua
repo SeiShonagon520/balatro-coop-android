@@ -47,9 +47,9 @@ local active, disabled, backup = paths.active(key), paths.disabled(key), paths.b
 seed()
 files[active], files[active .. "/main.lua"] = true, "new"
 paths.arm(key, "n")
-paths.boot()
+assert(paths.boot() == false)
 assert(paths.pending() and files[active .. "/main.lua"] == "new")
-paths.boot()
+assert(paths.boot() == true)
 assert(not paths.pending() and not files[active] and files[disabled .. "/main.lua"] == "new")
 
 seed()
@@ -71,7 +71,7 @@ assert(not paths.pending() and files[active .. "/main.lua"] == "healthy")
 seed()
 files[backup], files[backup .. "/main.lua"] = true, "old"
 paths.arm(key, "a")
-paths.boot()
+assert(paths.boot() == true)
 assert(not paths.pending() and files[active .. "/main.lua"] == "old")
 
 seed()

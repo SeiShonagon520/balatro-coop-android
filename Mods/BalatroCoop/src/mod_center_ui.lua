@@ -7,7 +7,8 @@ return function(C)
         { scale = 1.12, rows = 3, key = "font_large" },
         { scale = 1.25, rows = 2, key = "font_largest" },
     }
-    local saved_size = tonumber(love.filesystem.read(font_setting))
+    local saved_text = love.filesystem.read(font_setting)
+    local saved_size = tonumber(saved_text)
     local size_index = sizes[saved_size] and saved_size or 2
 
     local function font_scale(scale)
@@ -22,9 +23,9 @@ return function(C)
         type_query = "输入搜索关键词", dependency = "需要 %s", dependency_available = "（当前 %s）",
         unsupported = "此包的格式不受支持", too_large = "下载包超出 96 MiB 上限",
         install = "安装此版本", enable = "启用", disable = "禁用", remove = "删除",
-        restore = "恢复为禁用", rollback = "恢复上一版", restart = "重启游戏",
+        restore = "恢复为禁用", rollback = "恢复上一版", restart = "退出并重开",
         back = "返回", empty = "没有匹配的 Mod", wait = "正在下载…",
-        current = "需要重启才会生效", confirm = "确认", dependencies = "依赖",
+        current = "退出游戏后重新打开即可生效", confirm = "确认", dependencies = "依赖",
         unknown = "安卓未验证 · 联机未验证", android = "安卓加载已验证 · 联机未验证",
         enabled = "已启用", not_loaded = "已启用 · 未加载", disabled = "已禁用", removed = "已删除", saved = "已处理",
         author = "作者", delete_hint = "删除后可恢复文件，含此 Mod 内容的存档请先备份。",
@@ -41,9 +42,9 @@ return function(C)
         type_query = "Type to search", dependency = "Requires %s", dependency_available = " (have %s)",
         unsupported = "Unsupported package", too_large = "Package exceeds the 96 MiB download limit",
         install = "Install this version", enable = "Enable", disable = "Disable", remove = "Delete",
-        restore = "Restore as disabled", rollback = "Restore previous", restart = "Restart game",
+        restore = "Restore as disabled", rollback = "Restore previous", restart = "Close to apply",
         back = "Back", empty = "No matching mods", wait = "Downloading…",
-        current = "Restart to apply changes", confirm = "Confirm", dependencies = "Dependencies",
+        current = "Close and reopen the game to apply changes", confirm = "Confirm", dependencies = "Dependencies",
         unknown = "Android unverified · Co-op unverified", android = "Android load verified · Co-op unverified",
         enabled = "Enabled", not_loaded = "Enabled · not loaded", disabled = "Disabled", removed = "Deleted", saved = "Done",
         author = "Author", delete_hint = "You can restore the files. Back up saves that use this mod first.",
@@ -478,7 +479,8 @@ return function(C)
         G.FUNCS.coop_mod_restart = function()
             if not M.busy then
                 if SMODS.save_all_config then SMODS.save_all_config() end
-                SMODS.restart_game()
+                -- Finishing the Android activity can retain an unusable SDL process.
+                os.exit(0)
             end
         end
     end

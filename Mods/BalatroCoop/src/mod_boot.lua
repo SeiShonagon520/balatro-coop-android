@@ -54,21 +54,26 @@ return function()
                 assert(paths.move(backup, active))
                 assert(fs.write(root .. "/recovered", key))
                 paths.finish()
-            else
-                assert(fs.write(booting, record))
+                return true
             end
-            return
+            assert(fs.write(booting, record))
+            return false
         end
+        local relocated = false
         if previous == "a" and fs.getInfo(backup) then
             paths.clear(disabled)
             if fs.getInfo(active) then assert(paths.move(active, disabled)) end
             assert(paths.move(backup, active))
+            relocated = true
         elseif previous ~= "a" and fs.getInfo(active) then
             paths.clear(disabled)
             assert(paths.move(active, disabled))
+            relocated = true
         end
         assert(fs.write(root .. "/recovered", key))
         paths.finish()
+        -- Lovely has already discovered this process's Mod paths.
+        return relocated
     end
 
     function paths.mark_started()

@@ -8,7 +8,11 @@ end }
 love = { system = { getOS = function() return "Android" end }, filesystem = {
     getInfo = function(path) return files[path] and { type = "file" } end,
     getDirectoryItems = function(path) return path == "Mods" and { folder } or {} end,
-    read = function(path) return path == "Mods/lovely/blacklist.txt" and blacklisted and folder or files[path] end,
+    read = function(path)
+        local data = path == "Mods/lovely/blacklist.txt" and blacklisted and folder or files[path]
+        if data == nil then return nil, "File does not exist" end
+        return data, #data
+    end,
     write = function(path, value) files[path] = value; return true end,
     remove = function(path) files[path] = nil; return true end,
     createDirectory = function() return true end,
@@ -185,7 +189,23 @@ M.busy = true
 M.show()
 assert(text_on_screen("50% · 17.0 / 34.0 MiB"))
 M.progress, M.busy = nil, false
+local config_saved, closed = false, false
+SMODS.save_all_config = function() config_saved = true end
+local original_exit = os.exit
+os.exit = function(status) assert(config_saved and status == 0); closed = true end
+G.FUNCS.coop_mod_restart()
+os.exit = original_exit
+assert(closed, "Android mod changes should exit the process for a fresh launch")
 print("PASS: discovery supports Chinese search and English fallback without changing package identity")
+-- A new session must also accept the byte count returned by a successful read.
+files["bcoop-mod-font-size.txt"] = "3"
+dofile("Mods/BalatroCoop/src/mod_center_ui.lua")(C)
+M.show()
+assert(math.abs(assert(details_button(cartomancer)).scale - 0.34 * 1.25) < 0.0001)
+files["bcoop-mod-font-size.txt"] = "corrupt"
+dofile("Mods/BalatroCoop/src/mod_center_ui.lua")(C)
+M.show()
+assert(math.abs(assert(details_button(cartomancer)).scale - 0.34 * 1.12) < 0.0001)
 G.SETTINGS = { language = "zh_CN" }
 dofile("Mods/BalatroCoop/src/i18n.lua")(C)
 C.cloud_checkpoint_position = function() return 7, "BLIND:7:Boss" end
