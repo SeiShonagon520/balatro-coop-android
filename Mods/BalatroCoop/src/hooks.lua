@@ -25,7 +25,6 @@ return function(C)
             if C.state.room.lobby_launched and C.state.room.tcp and C.state.room.player_id == 1 and not resumed then
                 C.state.game.pending_host_run_sync = true
                 C.state.game.last_host_blind_signature = nil
-                C.state.game.reported_host_win_round = nil
             end
             return result
         end
@@ -36,7 +35,6 @@ return function(C)
             -- waiting for it; Game:update will check when it is ready.
             C.state.game.pending_host_run_sync = true
             C.state.game.last_host_blind_signature = nil
-            C.state.game.reported_host_win_round = nil
         end
 
         return result
@@ -69,7 +67,6 @@ return function(C)
             C.update_coop_checkpoint()
             C.update_ready_commit()
             C.update_host_blind_sync()
-            C.update_host_phase_sync()
             C.update_player_metadata()
             C.update_player_nameplates()
             C.update_opponent_popup()

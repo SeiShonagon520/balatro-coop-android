@@ -55,7 +55,6 @@ return function(C)
         end
         C.disconnect_transport()
         C.state.room.connection_error = nil
-        C.state.snapshots = {}
         N.clear()
         N.collections = {}
         N.last_collection = nil
@@ -116,6 +115,10 @@ return function(C)
         C.state.game.pending_blind_ready_state = nil
         C.state.game.pending_shop_ready_state = nil
         C.state.game.pending_blind_focus = nil
+        C.state.game.pending_remote_boss_reroll = nil
+        C.state.game.pending_local_boss_reroll = nil
+        C.state.game.shared_achievements_sent = {}
+        C.state.game.applying_remote_achievement = false
         C.state.game.pending_shared_win = false
         C.state.game.pending_shared_loss = false
         C.state.game.pending_host_run_sync = nil
@@ -628,9 +631,6 @@ return function(C)
             if G.CONTROLLER then G.CONTROLLER.text_input_hook = nil end
             C.show_lobby()
         end
-        G.FUNCS.coop_info_close = function()
-            C.clear_opponent_popup()
-        end
         G.FUNCS.coop_info_prev = function()
             C.state.ui.opponent_page = math.max(1, (C.state.ui.opponent_page or 1) - 1)
             C.state.ui.opponent_popup_revision = nil
@@ -650,15 +650,11 @@ return function(C)
             local l = C.state.room.lobby
             l.ip_display = (#l.ip > 0) and l.ip or tr("Enter Host IP or IP:port")
         end
-        local function append_ip_char(ch, in_keypad)
+        local function append_ip_char(ch)
             local l = C.state.room.lobby
             if #l.ip < 21 then
                 l.ip = l.ip .. ch
                 update_ip_display()
-                if not in_keypad then
-                    if G.CONTROLLER then G.CONTROLLER.text_input_hook = nil end
-                    C.show_lobby()
-                end
             end
         end
         G.FUNCS.coop_keypad = function()
@@ -667,10 +663,10 @@ return function(C)
         end
         for d = 0, 9 do
             local digit = tostring(d)
-            G.FUNCS["coop_kp_" .. digit] = function() append_ip_char(digit, true) end
+            G.FUNCS["coop_kp_" .. digit] = function() append_ip_char(digit) end
         end
-        G.FUNCS.coop_kp_dot = function() append_ip_char(".", true) end
-        G.FUNCS.coop_kp_colon = function() append_ip_char(":", true) end
+        G.FUNCS.coop_kp_dot = function() append_ip_char(".") end
+        G.FUNCS.coop_kp_colon = function() append_ip_char(":") end
         G.FUNCS.coop_kp_del = function()
             local l = C.state.room.lobby
             if #l.ip > 0 then
@@ -693,8 +689,6 @@ return function(C)
             end
             update_ip_display()
         end
-        G.FUNCS.coop_append_dot = function() append_ip_char(".") end
-        G.FUNCS.coop_append_colon = function() append_ip_char(":") end
         G.FUNCS.coop_clear_ip = function()
             C.state.room.lobby.ip = ""
             update_ip_display()
@@ -1132,6 +1126,28 @@ return function(C)
         if k == "PLAYER_META" then
             local id = tonumber(p[2])
             if id ~= 1 and id ~= 2 then
+                return true
+            end
+            if p[3] == "ACH" then
+                if id ~= C.state.room.player_id and C.apply_remote_achievement then
+                    C.apply_remote_achievement(p[4], id)
+                end
+                return true
+            end
+            if p[3] == "BOSS_REROLL" then
+                if
+                    C.state.room.player_id == 1
+                    and id ~= 1
+                    and p[4]
+                    and p[4]:match("^%d+$")
+                    and p[5]
+                    and p[5]:match("^bl_[%w_]+$")
+                then
+                    C.state.game.pending_remote_boss_reroll = {
+                        ante = tonumber(p[4]),
+                        boss = p[5],
+                    }
+                end
                 return true
             end
             local money = finite(p[3])

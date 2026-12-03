@@ -29,8 +29,6 @@ return function(C)
             settled = r and (r.settled == true) or false,
             focus = r and r.focus ~= "" and r.focus or nil,
             blindready = {},
-            run_setup = r and r.run_setup ~= "" and r.run_setup or nil,
-            blind_setup = r and r.blind_setup ~= "" and r.blind_setup or nil,
             resume_save = r or nil,
             custom_seed = r and r.seed or "",
             pending_blind_ready = {},
@@ -374,7 +372,6 @@ return function(C)
             return
         end
         if k == "RUN_START" and id == 1 and #p == 6 then
-            self.run_setup = msg
             self.round = 0
             self.total = 0
             self.target = 0
@@ -391,7 +388,6 @@ return function(C)
             return
         end
         if k == "BLIND_SETUP" and id == 1 and #p == 7 then
-            self.blind_setup = msg
             self:all(msg)
             return
         end
@@ -421,6 +417,7 @@ return function(C)
         end
         if k == "BLIND_FOCUS" and id == 1 and #p == 4 then
             local context = p[2] .. "|" .. p[3]
+            local next_focus = table.concat(p, "|", 2)
             if context ~= self.context then
                 self.context = context
                 self.pending_blind_ready = self.pending_blind_ready or {}
@@ -435,12 +432,31 @@ return function(C)
                 then
                     self.blindcommit = self.blindready[1]
                 end
+            elseif next_focus ~= self.focus and not self.blindcommit then
+                self.blindready = {}
             end
-            self.focus = table.concat(p, "|", 2)
+            self.focus = next_focus
             self:phase_snapshot()
             if not self.blindcommit and (self.target == 0 or self.settled) then
                 self:make_checkpoint("BLIND:" .. p[2] .. ":" .. p[3])
             end
+            return
+        end
+        if k == "BOSS_REROLL" and #p == 3 and not self.blindcommit then
+            local ante, boss = p[2], p[3]
+            if not ante:match("^%d+$") or not boss:match("^bl_[%w_]+$") then
+                return
+            end
+            local boss_ctx = ante .. "|Boss"
+            if self.context == boss_ctx and self.focus then
+                local next_focus = boss_ctx .. "|" .. boss
+                if next_focus ~= self.focus then
+                    self.focus = next_focus
+                    self.blindready = {}
+                    self:phase_snapshot()
+                end
+            end
+            self:all("BOSS_REROLL|" .. ante .. "|" .. boss .. "|" .. id)
             return
         end
         if k == "READY" and p[2] == "BLIND" and #p == 6 then
@@ -452,6 +468,7 @@ return function(C)
                 return
             end
             local req_ctx = p[3] .. "|" .. p[4]
+            local req_focus = req_ctx .. "|" .. p[5]
             if not self.focus or req_ctx ~= self.context then
                 -- Cache early ready click so it is not dropped before host BLIND_FOCUS arrives
                 self.pending_blind_ready = self.pending_blind_ready or {}
@@ -460,6 +477,10 @@ return function(C)
                 if self.focus then
                     self:phase_snapshot()
                 end
+                return
+            end
+            if req_focus ~= self.focus then
+                self:phase_snapshot()
                 return
             end
             if not self.blindcommit then
@@ -644,6 +665,7 @@ return function(C)
     C.protocol.register("server", {
         "BLIND_FOCUS",
         "BLIND_SETUP",
+        "BOSS_REROLL",
         "COOP_HELLO",
         "LOBBY_LOAD",
         "SOLO_SAVE_CHUNK",

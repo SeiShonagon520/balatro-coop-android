@@ -37,7 +37,6 @@ return function(C)
             if C.state.game.last_ready_received ~= message then
                 C.state.game.last_ready_received = message
                 C.log.debug("[BalatroCoop] Received: " .. message)
-                C.send_message("READY_SEEN|" .. message)
             end
         end
         local player_id, hand_type, hand_score, player_total, cards_string =
@@ -193,6 +192,19 @@ return function(C)
             return
         end
 
+        local reroll_ante, reroll_boss, reroll_sender =
+            message:match("^BOSS_REROLL|([^|]+)|([^|]+)|([^|]+)$")
+        if reroll_ante then
+            local sender_id = tonumber(reroll_sender)
+            if C.state.room.player_id == 1 and sender_id ~= 1 then
+                C.state.game.pending_remote_boss_reroll = {
+                    ante = tonumber(reroll_ante),
+                    boss = reroll_boss,
+                }
+            end
+            return
+        end
+
         local focus_ante, focus_type, focus_key = message:match("^BLIND_FOCUS|([^|]+)|([^|]+)|([^|]+)$")
         if focus_ante then
             if C.state.room.player_id ~= 1 then
@@ -212,11 +224,11 @@ return function(C)
                 return
             end
             local state = {
-                context = ready_ante .. "|" .. ready_type,
+                context = ready_ante .. "|" .. ready_type .. "|" .. ready_key,
                 choices = { [1] = ready_p1, [2] = ready_p2 },
             }
-            local ante, kind = C.get_blind_context()
-            if ante == ready_ante and kind == ready_type then
+            local ante, kind, key = C.get_blind_context()
+            if ante == ready_ante and kind == ready_type and key == ready_key then
                 C.state.game.blind_ready_context = state.context
                 C.state.game.blind_ready = state.choices
                 C.state.game.pending_blind_ready_state = nil
@@ -310,12 +322,15 @@ return function(C)
             C.state.game.pending_blind_ready_state = nil
             C.state.game.pending_shop_ready_state = nil
             C.state.game.pending_blind_focus = nil
+            C.state.game.pending_remote_boss_reroll = nil
+            C.state.game.pending_local_boss_reroll = nil
+            C.state.game.shared_achievements_sent = {}
+            C.state.game.applying_remote_achievement = false
             C.state.game.last_host_focus_signature = nil
             C.state.game.pending_action = nil
             C.state.game.committed_blind_context = nil
             C.state.game.committed_shop_round = nil
             C.state.game.last_host_blind_signature = nil
-            C.state.game.reported_host_win_round = nil
 
             C.log.debug("[BalatroCoop] Received RUN_START")
 
@@ -390,6 +405,8 @@ return function(C)
             C.state.game.blind_ready_context = nil
             C.state.game.pending_blind_ready_state = nil
             C.state.game.pending_blind_focus = nil
+            C.state.game.pending_remote_boss_reroll = nil
+            C.state.game.pending_local_boss_reroll = nil
             C.state.game.shop_ready = { [1] = "NONE", [2] = "NONE" }
             C.state.game.shop_ready_round = nil
             C.state.game.pending_shop_ready_state = nil
@@ -430,6 +447,7 @@ return function(C)
         "BLIND_SCORE",
         "BLIND_SETUP",
         "BLIND_WON",
+        "BOSS_REROLL",
         "COOP_PROTOCOL",
         "HAND_RESULT",
         "PLAYER_HAND",

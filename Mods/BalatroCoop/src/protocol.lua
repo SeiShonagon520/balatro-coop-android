@@ -78,6 +78,4 @@ return function(C)
         )
         return handler(self, id, message)
     end
-    -- Existing client-only diagnostics have no state-changing server effect.
-    P.register("server", { "READY_SEEN", "ACTION_DONE", "HOST_BLIND_WON" }, function() end)
 end

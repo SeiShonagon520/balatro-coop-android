@@ -156,7 +156,6 @@ class ClientConn:
         self.peer = peer
         self.verified = False
         self.closing = False
-        self.connected_at = time.monotonic()
         self.key = uuid.uuid4().hex
         self.checkpoints: set[str] = set()
         self.mod_profile = "-"
@@ -253,8 +252,6 @@ class CoopRoom:
         self.blindcommit: Optional[str] = None
         self.shopready: Optional[Dict[int, str]] = None
         self.shopcommit = False
-        self.run_setup: Optional[str] = None
-        self.blind_setup: Optional[str] = None
         self.market: Optional[Dict[str, Any]] = None
         self.market_serial = 0
         self.market_arrivals: Dict[int, bool] = {}
@@ -810,7 +807,6 @@ class CoopRoom:
             return
 
         if k == "RUN_START" and slot == 1 and len(p) == 6:
-            self.run_setup = msg
             self.round = 0
             self.total = 0.0
             self.target = 0.0
@@ -828,7 +824,6 @@ class CoopRoom:
             return
 
         if k == "BLIND_SETUP" and slot == 1 and len(p) == 7:
-            self.blind_setup = msg
             self.broadcast(msg)
             return
 
@@ -862,6 +857,7 @@ class CoopRoom:
 
         if k == "BLIND_FOCUS" and slot == 1 and len(p) == 4:
             ctx = f"{p[1]}|{p[2]}"
+            next_focus = "|".join(p[1:])
             if ctx != self.context:
                 self.context = ctx
                 self.blindready = self.pending_blind_ready.pop(ctx, {})
@@ -873,10 +869,26 @@ class CoopRoom:
                     and self.blindready.get(1) == self.blindready.get(2)
                 ):
                     self.blindcommit = self.blindready[1]
-            self.focus = "|".join(p[1:])
+            elif next_focus != self.focus and not self.blindcommit:
+                self.blindready = {}
+            self.focus = next_focus
             self.phase_snapshot()
             if not self.blindcommit and (self.target == 0 or self.settled):
                 self.make_checkpoint(f"BLIND:{p[1]}:{p[2]}")
+            return
+
+        if k == "BOSS_REROLL" and len(p) == 3 and not self.blindcommit:
+            ante, boss = p[1], p[2]
+            if not ante.isdigit() or not re.fullmatch(r"bl_[A-Za-z0-9_]+", boss):
+                return
+            boss_ctx = f"{ante}|Boss"
+            if self.context == boss_ctx and self.focus:
+                next_focus = f"{boss_ctx}|{boss}"
+                if next_focus != self.focus:
+                    self.focus = next_focus
+                    self.blindready = {}
+                    self.phase_snapshot()
+            self.broadcast(f"BOSS_REROLL|{ante}|{boss}|{slot}")
             return
 
         if k == "READY" and len(p) == 6 and p[1] == "BLIND":
@@ -886,10 +898,14 @@ class CoopRoom:
             if p[3] == "Boss" and choice == "SKIP":
                 return
             req_ctx = f"{p[2]}|{p[3]}"
+            req_focus = f"{req_ctx}|{p[4]}"
             if not self.focus or req_ctx != self.context:
                 self.pending_blind_ready.setdefault(req_ctx, {})[slot] = choice
                 if self.focus:
                     self.phase_snapshot()
+                return
+            if req_focus != self.focus:
+                self.phase_snapshot()
                 return
             if not self.blindcommit:
                 self.blindready[slot] = choice

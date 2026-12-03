@@ -52,27 +52,6 @@ return function(C)
         end
     end
 
-    function C.update_host_phase_sync()
-        if
-            C.state.room.player_id ~= 1
-            or not C.state.game.active_round_id
-            or not G
-            or not G.STATES
-            or not G.GAME
-        then
-            return
-        end
-        if
-            G.STATE == G.STATES.ROUND_EVAL
-            and C.state.game.reported_host_win_round ~= C.state.game.active_round_id
-        then
-            C.state.game.reported_host_win_round = C.state.game.active_round_id
-            C.send_message(
-                "HOST_BLIND_WON|" .. C.state.game.active_round_id .. "|" .. tostring(G.GAME.chips or 0)
-            )
-        end
-    end
-
     function C.update_run_sync()
         if
             not G
@@ -91,6 +70,22 @@ return function(C)
         end
 
         if C.state.room.player_id == 1 then
+            local reroll = C.state.game.pending_remote_boss_reroll
+            if reroll then
+                if not reroll.ante or reroll.ante == resets.ante then
+                    if resets.blind_choices.Boss ~= reroll.boss then
+                        resets.blind_choices.Boss = reroll.boss
+                        if not C.refresh_blind_select_ui() then
+                            return
+                        end
+                    end
+                    C.state.game.pending_remote_boss_reroll = nil
+                    C.log.debug("[BalatroCoop] Remote boss reroll applied: " .. tostring(reroll.boss))
+                elseif reroll.ante < resets.ante then
+                    C.state.game.pending_remote_boss_reroll = nil
+                end
+            end
+
             local choices, tags = resets.blind_choices, resets.blind_tags
             local small, big, boss = choices.Small, choices.Big, choices.Boss
             local small_tag, big_tag = tags.Small, tags.Big
@@ -116,12 +111,23 @@ return function(C)
                 local kind = G.GAME.blind_on_deck
                 local key = kind and choices[kind]
                 if key then
-                    local focus = tostring(resets.ante) .. "|" .. tostring(kind)
+                    local focus = tostring(resets.ante) .. "|" .. tostring(kind) .. "|" .. tostring(key)
                     if C.state.game.last_host_focus_signature ~= focus then
                         C.state.game.last_host_focus_signature = focus
-                        C.send_message("BLIND_FOCUS|" .. focus .. "|" .. tostring(key))
+                        C.send_message("BLIND_FOCUS|" .. focus)
                     end
                 end
+            end
+        elseif C.state.game.pending_local_boss_reroll then
+            local pending_reroll = C.state.game.pending_local_boss_reroll
+            if pending_reroll.ante ~= resets.ante then
+                C.state.game.pending_local_boss_reroll = nil
+            elseif resets.blind_choices.Boss and resets.blind_choices.Boss ~= pending_reroll.prev_boss then
+                local boss_payload = tostring(resets.ante) .. "|" .. tostring(resets.blind_choices.Boss)
+                C.send_message("BOSS_REROLL|" .. boss_payload)
+                C.send_message("PLAYER_META|BOSS_REROLL|" .. boss_payload)
+                C.state.game.pending_local_boss_reroll = nil
+                C.log.debug("[BalatroCoop] Sent client boss reroll: " .. tostring(resets.blind_choices.Boss))
             end
         end
 
@@ -157,26 +163,29 @@ return function(C)
         if not C.state.room.player_id or not C.state.room.tcp then
             return
         end
+        if G and G.CONTROLLER and G.CONTROLLER.locks and G.CONTROLLER.locks.boss_reroll then
+            return
+        end
         local ante, kind, key = C.get_blind_context()
         if not ante or (choice == "SKIP" and kind == "Boss") then
             return
         end
-        local context = ante .. "|" .. kind
-        if C.state.game.blind_ready_context ~= context then
-            C.state.game.blind_ready_context = context
+        local ready_context = ante .. "|" .. kind .. "|" .. key
+        if C.state.game.blind_ready_context ~= ready_context then
+            C.state.game.blind_ready_context = ready_context
             C.state.game.blind_ready = { [1] = "NONE", [2] = "NONE" }
         end
         local current = C.state.game.blind_ready[C.state.room.player_id]
         local next_choice = current == choice and "NONE" or choice
-        if not C.send_message("READY|BLIND|" .. context .. "|" .. key .. "|" .. next_choice) then
+        if not C.send_message("READY|BLIND|" .. ready_context .. "|" .. next_choice) then
             return
         end
         C.state.game.blind_ready[C.state.room.player_id] = next_choice
         C.state.ui.ready_blind_button = button
-        C.log.debug("[BalatroCoop] Blind ready: " .. next_choice .. " " .. context)
+        C.log.debug("[BalatroCoop] Blind ready: " .. next_choice .. " " .. ready_context)
     end
 
-    function C.toggle_shop_ready(button)
+    function C.toggle_shop_ready()
         local market = C.state.market
         if
             market
@@ -204,11 +213,81 @@ return function(C)
             return
         end
         C.state.game.shop_ready[C.state.room.player_id] = next_choice
-        C.state.ui.ready_shop_button = button
         C.log.debug("[BalatroCoop] Shop ready: " .. next_choice .. " " .. round_id)
     end
 
+    function C.apply_remote_achievement(achievement_name, sender_id)
+        if
+            type(achievement_name) ~= "string"
+            or #achievement_name == 0
+            or #achievement_name > 128
+            or not achievement_name:match("^[%w_%-]+$")
+        then
+            return false
+        end
+        if not G or not G.SETTINGS or not G.PROFILES or not unlock_achievement then
+            return false
+        end
+        if not G.ACHIEVEMENTS and fetch_achievements then
+            pcall(fetch_achievements)
+        end
+        local known = (G.ACHIEVEMENTS and G.ACHIEVEMENTS[achievement_name] ~= nil)
+            or (SMODS and SMODS.Achievements and SMODS.Achievements[achievement_name] ~= nil)
+        if not known then
+            return false
+        end
+        C.state.game.shared_achievements_sent = C.state.game.shared_achievements_sent or {}
+        C.state.game.shared_achievements_sent[achievement_name] = true
+        local already = G.SETTINGS.ACHIEVEMENTS_EARNED
+            and G.SETTINGS.ACHIEVEMENTS_EARNED[achievement_name]
+            and (
+                not G.ACHIEVEMENTS
+                or not G.ACHIEVEMENTS[achievement_name]
+                or G.ACHIEVEMENTS[achievement_name].earned
+            )
+        if already then
+            return false
+        end
+        local target = C.hooks.original_unlock_achievement or unlock_achievement
+        C.state.game.applying_remote_achievement = true
+        local ok, err = pcall(target, achievement_name)
+        C.state.game.applying_remote_achievement = nil
+        if not ok then
+            C.log.warn(
+                "[BalatroCoop] Failed to unlock shared achievement " .. achievement_name .. ": " .. tostring(err)
+            )
+            return false
+        end
+        C.log.info(
+            "[BalatroCoop] Shared achievement unlocked from P" .. tostring(sender_id or "?") .. ": " .. achievement_name
+        )
+        return true
+    end
+
     function C.install_action_hooks()
+        if unlock_achievement and unlock_achievement ~= C.hooks.unlock_achievement_wrapper then
+            C.hooks.original_unlock_achievement = unlock_achievement
+            C.hooks.unlock_achievement_wrapper = function(achievement_name, ...)
+                if
+                    not C.state.game.applying_remote_achievement
+                    and C.state.room.lobby_launched
+                    and C.state.room.tcp
+                    and type(achievement_name) == "string"
+                    and #achievement_name > 0
+                    and #achievement_name <= 128
+                    and achievement_name:match("^[%w_%-]+$")
+                then
+                    C.state.game.shared_achievements_sent = C.state.game.shared_achievements_sent or {}
+                    if not C.state.game.shared_achievements_sent[achievement_name] then
+                        C.state.game.shared_achievements_sent[achievement_name] = true
+                        C.send_message("PLAYER_META|ACH|" .. achievement_name)
+                        C.log.debug("[BalatroCoop] Broadcast shared achievement: " .. achievement_name)
+                    end
+                end
+                return C.hooks.original_unlock_achievement(achievement_name, ...)
+            end
+            unlock_achievement = C.hooks.unlock_achievement_wrapper
+        end
         if not G or not G.FUNCS then
             return
         end
@@ -271,7 +350,6 @@ return function(C)
                     if tracked then
                         C.state.game.local_animation_busy = true
                         C.state.game.local_scoring_finished = false
-                        C.state.game.local_native_finished = false
                         C.state.game.waiting_for_hand = true
                         C.state.game.animation_done_sent = false
                         C.state.game.animation_idle_since = nil
@@ -313,12 +391,47 @@ return function(C)
             end
             funcs.skip_blind = C.hooks.skip_wrapper
         end
+        if funcs.reroll_boss and funcs.reroll_boss ~= C.hooks.reroll_boss_wrapper then
+            C.hooks.original_reroll_boss = funcs.reroll_boss
+            C.hooks.reroll_boss_wrapper = function(e)
+                if C.state.room.lobby_launched and C.state.room.tcp and G.STATE == G.STATES.BLIND_SELECT then
+                    local ante, kind, key = C.get_blind_context()
+                    if
+                        C.state.game.pending_action
+                        or (ante and kind and C.state.game.committed_blind_context == ante .. "|" .. kind)
+                        or (G.CONTROLLER and G.CONTROLLER.locks and G.CONTROLLER.locks.boss_reroll)
+                    then
+                        return
+                    end
+                    local resets = G.GAME and G.GAME.round_resets
+                    local prev_boss = resets and resets.blind_choices and resets.blind_choices.Boss
+                    if not G.from_boss_tag and C.state.room.player_id ~= 1 and resets and resets.ante and prev_boss then
+                        C.state.game.pending_local_boss_reroll = {
+                            ante = resets.ante,
+                            prev_boss = prev_boss,
+                        }
+                    end
+                    if
+                        kind == "Boss"
+                        and ante
+                        and key
+                        and C.state.room.player_id
+                        and C.state.game.blind_ready[C.state.room.player_id] ~= "NONE"
+                    then
+                        C.send_message("READY|BLIND|" .. ante .. "|" .. kind .. "|" .. key .. "|NONE")
+                        C.state.game.blind_ready[C.state.room.player_id] = "NONE"
+                    end
+                end
+                return C.hooks.original_reroll_boss(e)
+            end
+            funcs.reroll_boss = C.hooks.reroll_boss_wrapper
+        end
         if funcs.toggle_shop and funcs.toggle_shop ~= C.hooks.shop_wrapper then
             C.hooks.original_toggle_shop = funcs.toggle_shop
             C.hooks.shop_wrapper = function(e)
                 if C.state.room.lobby_launched and C.state.room.tcp and G.STATE == G.STATES.SHOP then
                     C.rearm_button(e, "toggle_shop")
-                    C.toggle_shop_ready(e)
+                    C.toggle_shop_ready()
                     return
                 end
                 return C.hooks.original_toggle_shop(e)
@@ -388,13 +501,25 @@ return function(C)
             end
             local ante, kind, key = C.get_blind_context()
             if ante then
-                local context = ante .. "|" .. kind
-                if context ~= C.state.game.blind_ready_context then
-                    C.state.game.blind_ready_context = context
+                local ready_context = ante .. "|" .. kind .. "|" .. key
+                if ready_context ~= C.state.game.blind_ready_context then
+                    local prev_context = C.state.game.blind_ready_context
+                    local prev_choice = C.state.room.player_id and C.state.game.blind_ready[C.state.room.player_id]
+                    C.state.game.blind_ready_context = ready_context
                     C.state.game.blind_ready = { [1] = "NONE", [2] = "NONE" }
+                    local prefix = ante .. "|" .. kind .. "|"
+                    if
+                        prev_context
+                        and prev_context:sub(1, #prefix) == prefix
+                        and prev_choice
+                        and prev_choice ~= "NONE"
+                        and C.state.room.tcp
+                    then
+                        C.send_message("READY|BLIND|" .. ready_context .. "|NONE")
+                    end
                 end
                 local pending = C.state.game.pending_blind_ready_state
-                if pending and pending.context == context then
+                if pending and pending.context == ready_context then
                     C.state.game.blind_ready = pending.choices
                     C.state.game.pending_blind_ready_state = nil
                 end
@@ -422,7 +547,11 @@ return function(C)
         end
 
         if action.phase == "BLIND" then
-            if G.STATE ~= G.STATES.BLIND_SELECT or C.state.game.pending_remote_run_setup then
+            if
+                G.STATE ~= G.STATES.BLIND_SELECT
+                or C.state.game.pending_remote_run_setup
+                or (G.CONTROLLER and G.CONTROLLER.locks and G.CONTROLLER.locks.boss_reroll)
+            then
                 return
             end
             if action.choice == "SELECT" and not G.blind_select then
@@ -432,13 +561,11 @@ return function(C)
             if ante ~= action.ante or kind ~= action.kind then
                 return
             end
-            if key ~= action.key and C.state.room.player_id ~= 1 then
+            if key ~= action.key then
                 G.GAME.round_resets.blind_choices[kind] = action.key
                 if not C.refresh_blind_select_ui() then
                     return
                 end
-            elseif key ~= action.key then
-                return
             end
             local opts = G.blind_select_opts and G.blind_select_opts[string.lower(kind)]
             local button
@@ -463,7 +590,6 @@ return function(C)
                 C.hooks.original_skip_blind(button)
             end
             C.log.debug("[BalatroCoop] Executed shared " .. action.choice)
-            C.send_message("ACTION_DONE|BLIND|" .. ante .. "|" .. kind .. "|" .. action.choice)
         elseif action.phase == "SHOP" then
             if G.STATE ~= G.STATES.SHOP or not G.shop or not C.hooks.original_toggle_shop then
                 return
@@ -482,7 +608,6 @@ return function(C)
                 end
                 C.hooks.original_toggle_shop(button)
                 C.log.debug("[BalatroCoop] Executed shared NEXT")
-                C.send_message("ACTION_DONE|SHOP|" .. tostring(action.round) .. "|NEXT")
             end
         end
     end
@@ -561,6 +686,11 @@ return function(C)
             or not G.jokers
         then
             return
+        end
+        -- Co-op passes a shared RNG seed to start_run; clear the vanilla seeded
+        -- flag so achievements can trigger and sync during co-op runs.
+        if G.GAME and G.GAME.seeded then
+            G.GAME.seeded = nil
         end
         local now = love.timer.getTime()
         if now < (C.state.game.next_meta_time or 0) then

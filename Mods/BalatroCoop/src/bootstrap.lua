@@ -18,7 +18,6 @@ return function(C)
                 collections = {},
             },
         },
-        snapshots = {},
     }
     C.hooks = {}
     C.Room = {}
@@ -45,7 +44,6 @@ return function(C)
 
     C.state.game.shared_blind_score = 0
     C.state.game.shared_blind_target = 0
-    C.state.game.shared_score_display = 0
     C.state.game.shared_score_delta = 0
     C.state.game.shared_score_popup_until = 0
     C.state.game.shared_blind = nil
@@ -66,10 +64,13 @@ return function(C)
     C.state.game.pending_blind_ready_state = nil
     C.state.game.pending_shop_ready_state = nil
     C.state.game.pending_blind_focus = nil
+    C.state.game.pending_remote_boss_reroll = nil
+    C.state.game.pending_local_boss_reroll = nil
+    C.state.game.shared_achievements_sent = {}
+    C.state.game.applying_remote_achievement = false
     C.state.game.last_host_focus_signature = nil
     C.state.game.pending_action = nil
     C.state.game.committed_blind_context = nil
     C.state.game.committed_shop_round = nil
     C.state.game.last_host_blind_signature = nil
-    C.state.game.reported_host_win_round = nil
 end

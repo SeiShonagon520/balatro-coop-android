@@ -27,7 +27,6 @@ local modules = {
     "shop_ui",
     "cursor",
     "replication",
-    "snapshots",
     "hooks",
 }
 for _, name in ipairs(modules) do

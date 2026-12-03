@@ -118,6 +118,10 @@ return function(C)
             return false
         end
 
+        if G.CONTROLLER and G.CONTROLLER.locks and G.CONTROLLER.locks.boss_reroll then
+            return false
+        end
+
         C.clear_blind_selection_ui()
 
         G.blind_select_opts = {}
@@ -685,22 +689,6 @@ return function(C)
         elseif G.STATE == G.STATES.SHOP then
             C.attach_ready_marker(G.shop and G.shop:get_UIE_by_ID("next_round_button"), "SHOP", "NEXT")
         end
-    end
-    function C.draw_native_text(text, x, y, width, height, alpha, colour)
-        local spec = G.LANG and G.LANG.font or G.FONTS and G.FONTS[1]
-        local font = spec and spec.FONT or love.graphics.getFont()
-        if love.graphics.setFont then
-            love.graphics.setFont(font)
-        end
-        local scale = height / font:getHeight()
-        if font.getWidth then
-            scale = math.min(scale, width / math.max(1, font:getWidth(text)))
-        end
-        love.graphics.setColor(0, 0, 0, 0.45 * (alpha or 1))
-        love.graphics.printf(text, x + 0.018, y + 0.022, width / scale, "center", 0, scale, scale)
-        local c = colour or { 1, 1, 1 }
-        love.graphics.setColor(c[1], c[2], c[3], alpha or 1)
-        love.graphics.printf(text, x, y, width / scale, "center", 0, scale, scale)
     end
 
     function C.clear_player_nameplates()

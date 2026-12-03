@@ -47,7 +47,7 @@
 
   <!-- Title Header -->
   <text x="36" y="46" font-family="Segoe UI, Inter, sans-serif" font-size="22" font-weight="700" fill="#f8fafc">Balatro Co-op · Zero-Root Android &amp; Cross-Platform Architecture</text>
-  <text x="36" y="70" font-family="Segoe UI, Inter, sans-serif" font-size="13" fill="#94a3b8">LÖVE 11.5 · Lovely 0.10.0 · Steamodded 26.829.0 · BalatroCoop 0.2.2 (BCOOP_2)</text>
+  <text x="36" y="70" font-family="Segoe UI, Inter, sans-serif" font-size="13" fill="#94a3b8">LÖVE 11.5 · Lovely 0.10.0 · Steamodded 26.829.0 · BalatroCoop 0.4.0 (BCOOP_3)</text>
 
   <!-- ==================== COLUMN 1: ANDROID ==================== -->
   <g filter="url(#shadow)">
@@ -59,13 +59,13 @@
 
   <rect x="48" y="148" width="298" height="58" rx="10" fill="#0b171b" stroke="#10b981" stroke-opacity="0.3"/>
   <text x="64" y="170" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#ecfdf5">1. First-Launch Auto Mod Extractor</text>
-  <text x="64" y="191" font-family="Consolas, monospace" font-size="10.5" fill="#94a3b8">assets/Mods.zip → love.filesystem → ASET/Mods</text>
+  <text x="64" y="191" font-family="Consolas, monospace" font-size="10.5" fill="#94a3b8">Bundled ZIP → LÖVE save directory / Mods</text>
 
   <line x1="197" y1="206" x2="197" y2="224" stroke="#34d399" stroke-width="2" marker-end="url(#arrowGreen)"/>
 
   <rect x="48" y="228" width="298" height="58" rx="10" fill="#0b171b" stroke="#10b981" stroke-opacity="0.3"/>
   <text x="64" y="250" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#ecfdf5">2. Lovely 0.10.0 Patching Runtime</text>
-  <text x="64" y="271" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#94a3b8">Steamodded 26.829.0 + LuaSocket + LuaJIT arm64</text>
+  <text x="64" y="271" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#94a3b8">Steamodded 26.829.0 + LuaSocket + LuaJIT</text>
 
   <line x1="197" y1="286" x2="197" y2="304" stroke="#34d399" stroke-width="2" marker-end="url(#arrowGreen)"/>
 
@@ -74,7 +74,7 @@
   <rect x="62" y="342" width="128" height="24" rx="6" fill="#132f28"/>
   <text x="126" y="358" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#d1fae5">3×4 Touch Keypad</text>
   <rect x="198" y="342" width="134" height="24" rx="6" fill="#132f28"/>
-  <text x="265" y="358" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#d1fae5">EN / ZH Adaptive UI</text>
+  <text x="265" y="358" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#d1fae5">In-Game Mod Manager</text>
   <rect x="62" y="374" width="128" height="24" rx="6" fill="#132f28"/>
   <text x="126" y="390" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#d1fae5">Auto-Reconnect</text>
   <rect x="198" y="374" width="134" height="24" rx="6" fill="#132f28"/>
@@ -85,25 +85,25 @@
     <rect x="406" y="92" width="308" height="336" rx="16" fill="url(#cardNet)" stroke="#f97316" stroke-opacity="0.55" stroke-width="1.5"/>
   </g>
   <rect x="422" y="108" width="144" height="26" rx="13" fill="url(#pillRed)"/>
-  <text x="494" y="125" text-anchor="middle" font-family="Consolas, sans-serif" font-size="12" font-weight="700" fill="#ffffff">TCP 22122 · BCOOP_2</text>
+  <text x="494" y="125" text-anchor="middle" font-family="Consolas, sans-serif" font-size="12" font-weight="700" fill="#ffffff">TCP · BCOOP_3</text>
   <text x="698" y="125" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="11" fill="#fdba74">Sync Protocol</text>
 
   <rect x="422" y="148" width="276" height="54" rx="10" fill="#141021" stroke="#f97316" stroke-opacity="0.3"/>
-  <text x="438" y="170" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="700" fill="#ffedd5">Heartbeat &amp; Seamless Rejoin</text>
+  <text x="438" y="170" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="700" fill="#ffedd5">Heartbeat &amp; Reconnect</text>
   <text x="438" y="189" font-family="Consolas, monospace" font-size="11" fill="#fb923c">COOP_PING/PONG · REJOIN_STATE</text>
 
   <rect x="422" y="212" width="276" height="54" rx="10" fill="#141021" stroke="#f97316" stroke-opacity="0.3"/>
   <text x="438" y="234" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="700" fill="#ffedd5">Lobby Setup &amp; Custom Shared Seed</text>
-  <text x="438" y="253" font-family="Consolas, monospace" font-size="11" fill="#fb923c">LOBBY_STATE · LOBBY_SEED · RESUME</text>
+  <text x="438" y="253" font-family="Consolas, monospace" font-size="11" fill="#fb923c">LOBBY_SEED · LOBBY_RESUME</text>
 
   <rect x="422" y="276" width="276" height="54" rx="10" fill="#141021" stroke="#f97316" stroke-opacity="0.3"/>
   <text x="438" y="298" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="700" fill="#ffedd5">Shared Market &amp; Combined Score</text>
   <text x="438" y="317" font-family="Consolas, monospace" font-size="11" fill="#fb923c">MARKET_* · BLIND_SCORE · READY</text>
 
   <rect x="422" y="340" width="276" height="70" rx="10" fill="#141021" stroke="#fbbf24" stroke-opacity="0.45"/>
-  <text x="438" y="362" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="700" fill="#fde68a">Authoritative Stats &amp; Co-op Save</text>
-  <text x="438" y="381" font-family="Consolas, monospace" font-size="11" fill="#fcd34d">STATS_SYNC · COOP_SAVE_NOW</text>
-  <text x="438" y="399" font-family="Segoe UI, sans-serif" font-size="11" fill="#94a3b8">Wi-Fi · Mobile Hotspot · Tailscale · ZeroTier</text>
+  <text x="438" y="362" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="700" fill="#fde68a">Stats &amp; Shared Checkpoints</text>
+  <text x="438" y="381" font-family="Consolas, monospace" font-size="11" fill="#fcd34d">STATS_SYNC · COOP_CHECKPOINT</text>
+  <text x="438" y="399" font-family="Segoe UI, sans-serif" font-size="11" fill="#94a3b8">LAN 22122 · Dedicated Server 47291</text>
 
   <!-- ==================== COLUMN 3: PEER ==================== -->
   <g filter="url(#shadow)">

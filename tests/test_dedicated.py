@@ -376,6 +376,40 @@ class DedicatedRoomTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(self.room.ended)
         self.assertIsNone(self.room.market["tx"])
 
+    async def test_boss_reroll_updates_focus_clears_stale_ready_and_commits_new_boss(self):
+        p1, p2, _ = await self.start_run()
+        await self.send(p1[1], "BLIND_FOCUS|2|Boss|bl_hook")
+        await self.read(p2[0], "BLIND_FOCUS|2|Boss|bl_hook")
+        await self.send(p2[1], "READY|BLIND|2|Boss|bl_hook|SELECT")
+        await self.read(p1[0], "READY_STATE|BLIND|2|Boss|bl_hook|NONE|SELECT")
+        # Host rerolls boss: focus updates to bl_wheel and stale ready vote clears.
+        await self.send(p1[1], "BLIND_FOCUS|2|Boss|bl_wheel")
+        await self.read(p2[0], "BLIND_FOCUS|2|Boss|bl_wheel")
+        await self.read(p2[0], "READY_STATE|BLIND|2|Boss|bl_wheel|NONE|NONE")
+        # Stale READY for previous boss key is rejected and re-snapshots new boss.
+        await self.send(p2[1], "READY|BLIND|2|Boss|bl_hook|SELECT")
+        await self.read(p2[0], "READY_STATE|BLIND|2|Boss|bl_wheel|NONE|NONE")
+        # Ready votes on the rerolled boss commit cleanly with bl_wheel.
+        await self.send(p1[1], "READY|BLIND|2|Boss|bl_wheel|SELECT")
+        await self.send(p2[1], "READY|BLIND|2|Boss|bl_wheel|SELECT")
+        await self.read(p1[0], "ACTION_COMMIT|BLIND|2|Boss|bl_wheel|SELECT")
+        await self.read(p2[0], "ACTION_COMMIT|BLIND|2|Boss|bl_wheel|SELECT")
+
+    async def test_client_boss_reroll_broadcasts_and_updates_focus(self):
+        p1, p2, _ = await self.start_run()
+        await self.send(p1[1], "BLIND_FOCUS|2|Boss|bl_hook")
+        await self.read(p2[0], "BLIND_FOCUS|2|Boss|bl_hook")
+        await self.send(p1[1], "READY|BLIND|2|Boss|bl_hook|SELECT")
+        await self.read(p2[0], "READY_STATE|BLIND|2|Boss|bl_hook|SELECT|NONE")
+        await self.send(p2[1], "BOSS_REROLL|2|bl_wheel")
+        await self.read(p1[0], "BLIND_FOCUS|2|Boss|bl_wheel")
+        await self.read(p1[0], "READY_STATE|BLIND|2|Boss|bl_wheel|NONE|NONE")
+        await self.read(p1[0], "BOSS_REROLL|2|bl_wheel|2")
+        await self.send(p1[1], "READY|BLIND|2|Boss|bl_wheel|SELECT")
+        await self.send(p2[1], "READY|BLIND|2|Boss|bl_wheel|SELECT")
+        await self.read(p1[0], "ACTION_COMMIT|BLIND|2|Boss|bl_wheel|SELECT")
+        await self.read(p2[0], "ACTION_COMMIT|BLIND|2|Boss|bl_wheel|SELECT")
+
 
 if __name__ == "__main__":
     unittest.main()
