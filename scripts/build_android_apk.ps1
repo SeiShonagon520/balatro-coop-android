@@ -19,6 +19,7 @@ param(
     [string]$CoopDir = (Join-Path $PSScriptRoot "..\Mods\BalatroCoop"),
     [string]$OutApk = (Join-Path (Get-Location) "Balatro-Lovely-Android.apk"),
     [string]$AndroidBuildTools = "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0",
+    [string]$AndroidNdk = "$env:LOCALAPPDATA\Android\Sdk\ndk\30.0.15729638",
     [string]$KeystorePath = (Join-Path $env:TEMP "balatro_local_debug.keystore"),
     [string]$KeystorePass = "balatro123",
     [int]$AndroidVersionCode
@@ -188,6 +189,17 @@ end
         try { $inputStream.CopyTo($httpBytes) } finally { $inputStream.Dispose() }
         $outputStream = $httpAsset.Open()
         try { $httpBytes.WriteTo($outputStream) } finally { $outputStream.Dispose(); $httpBytes.Dispose() }
+    }
+
+    # Add the Android report exporter compiled for the APK's supported ABIs.
+    $reportLibs = Join-Path $work "report-native"
+    & (Join-Path $PSScriptRoot "build_android_report.ps1") -OutDir $reportLibs -AndroidNdk $AndroidNdk
+    foreach ($library in Get-ChildItem -LiteralPath $reportLibs -Filter "*.so" -File) {
+        $asset = "assets/bcoop-report-native/" + $library.Name
+        $existing = $apkZip.GetEntry($asset)
+        if ($existing) { $existing.Delete() }
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+            $apkZip, $library.FullName, $asset, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
     }
 
     # Bundle BalatroCoop_Android_Mods.zip inside assets/

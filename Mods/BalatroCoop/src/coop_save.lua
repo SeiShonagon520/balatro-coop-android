@@ -381,6 +381,7 @@ return function(C)
         data.player_id = room.player_id
         data.protocol = C.PROTOCOL_VERSION
         data.mod_profile = C.mod_profile and C.mod_profile() or nil
+        data.report_rounds = C.state.report_rounds
         data.ante = G.GAME.round_resets.ante
         data.saved_at = os.date("%Y-%m-%d %H:%M")
         if not room.room_server and C.runtime then data.cloud_address = cloud_address(room.lobby.ip) end
@@ -481,6 +482,7 @@ return function(C)
             game.shop_ready_round = nil
             game.blind_ready_context = nil
             game.last_host_focus_signature = nil
+            C.state.report_rounds = saved.report_rounds or {}
             local native = saved.native
             native.GAME.balatro_coop_run = data.run_id
             if saved.legacy then native.GAME.seeded = nil end
@@ -536,6 +538,7 @@ return function(C)
         table.insert(records, 1, {
             run_id = run_id, outcome = outcome, player_id = room.player_id, seed = room.lobby_launch.seed,
             stake = G.GAME.stake, ante = G.GAME.round_resets.ante, stats = C.state.stats,
+            report_rounds = C.state.report_rounds,
             saved_at = os.date("%Y-%m-%d %H:%M"),
         })
         history.generation = history.generation + 1

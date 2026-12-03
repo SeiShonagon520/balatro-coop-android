@@ -3,7 +3,10 @@ local function noop() end
 local width, height = 1280, 720
 local pointer_x, pointer_y
 local zone, text = nil, {}
-local font = { getHeight = function() return 20 end, getWidth = function(_, s) return #s * 10 end }
+local font = {
+    getHeight = function() return 20 end, getWidth = function(_, s) return #s * 10 end,
+    getWrap = function(_, value) return #value, { value } end,
+}
 love = {
     mouse = { getPosition = function() return pointer_x, pointer_y end },
     graphics = setmetatable({
@@ -17,9 +20,11 @@ love = {
 }
 local first = { sort_id = 1, sell_cost = 3, ability = {}, can_sell_card = function() return true end }
 local second = { sort_id = 2, sell_cost = 1, ability = {}, can_sell_card = function() return true end }
-local consumable = { sort_id = 3, sell_cost = 2, ability = {}, can_sell_card = function() return true end }
+local consumable = { sort_id = 3, sell_cost = 2, ability = { consumeable = true },
+    can_sell_card = function() return true end, can_use_consumeable = function() return true end }
 G = {
-    C = { RED = { 1, 0.2, 0.2 } }, SETTINGS = { language = "zh_CN" },
+    C = { RED = { 1, 0.2, 0.2 }, GREEN = { 0, 1, 0 }, GREY = { 0.5, 0.5, 0.5 } },
+    SETTINGS = { language = "zh_CN" },
     jokers = { cards = { first, second } }, consumeables = { cards = { consumable } },
 }
 
@@ -59,6 +64,16 @@ local function drag_to_zone()
     S.draw()
 end
 
+local function point_for_action(action)
+    S.draw()
+    for _, hit in ipairs(N.hits) do
+        if hit.kind == "inventory_action" and hit.action == action then
+            return screen_coords(hit.x + hit.w / 2, hit.y + hit.h / 2)
+        end
+    end
+    error("Missing inventory action: " .. action)
+end
+
 for i, size in ipairs({ {1280, 720}, {2340, 1080}, {1080, 1800} }) do
     width, height = size[1], size[2]
     local card = i == 2 and consumable or first
@@ -68,10 +83,17 @@ for i, size in ipairs({ {1280, 720}, {2340, 1080}, {1080, 1800} }) do
     assert(zone and zone.w == 172 and zone.h == 92)
     assert(zone.x + zone.w < display_width and zone.x > display_width * 0.7)
     assert(zone.y == display_height * 0.44)
-    assert(text[1] == "拖到此处出售" and text[2] == "$" .. card.sell_cost)
+    assert(text[1] == (i == 2 and "拖到此处确认" or "拖到此处出售") and text[2] == "$" .. card.sell_cost)
     assert(#requests == i - 1)
     N.release_drag(pointer_x, pointer_y, 1)
     N.release_drag(pointer_x, pointer_y, 1)
+    if card == consumable then
+        assert(#requests == i - 1 and N.confirm_sell == consumable.sort_id)
+        local x, y = point_for_action("confirm")
+        S.click(x, y, 1)
+        assert(#requests == i - 1)
+        N.release_drag(x, y, 1)
+    end
     assert(#requests == i and requests[i][1] == "SELL" and requests[i][2] == card.sort_id)
 end
 
@@ -102,4 +124,23 @@ N.hits = { item(second, "jokers", 1, 450) }
 local x, y = screen_coords(460, 80)
 N.release_drag(x, y, 1)
 assert(G.jokers.cards[2] == first and #requests == 3)
-print("PASS: drop sells owned jokers or consumables once, blocks invalid drops, and preserves reordering")
+width, height = 1280, 720
+press(item(consumable, "consumables", 1, 900))
+N.release_drag(pointer_x, pointer_y, 1)
+assert(#requests == 3, "Tapping the right-hand inventory cannot sell the card")
+local sx, sy = point_for_action("sell")
+S.click(sx, sy, 1)
+N.release_drag(sx - 34, sy, 1)
+assert(#requests == 3 and not N.confirm_sell, "Finger travel cannot activate an inventory action")
+S.click(sx, sy, 1)
+N.release_drag(sx, sy, 1)
+assert(#requests == 3 and N.confirm_sell == consumable.sort_id)
+local cx, cy = point_for_action("cancel")
+S.click(cx, cy, 1)
+N.release_drag(cx, cy, 1)
+assert(#requests == 3 and not N.confirm_sell)
+local ux, uy = point_for_action("use")
+S.click(ux, uy, 1)
+N.release_drag(ux, uy, 1)
+assert(#requests == 4 and requests[4][1] == "USE" and requests[4][2] == consumable.sort_id)
+print("PASS: inventory taps, drag confirmation, cancel and use remain separate from selling")

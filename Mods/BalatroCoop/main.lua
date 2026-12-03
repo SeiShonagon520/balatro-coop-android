@@ -13,6 +13,7 @@ local modules = {
     "protocol",
 
     "codec",
+    "stats_report",
     "stats",
     "server",
     "restore",

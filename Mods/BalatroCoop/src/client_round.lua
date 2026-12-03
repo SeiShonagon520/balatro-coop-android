@@ -18,6 +18,7 @@ return function(C)
                 and tonumber(settle_revision) == C.state.game.score_revision
             then
                 C.state.game.settlement_authorized = true
+                if C.record_coop_round then C.record_coop_round(tonumber(settle_round)) end
             end
             return
         end

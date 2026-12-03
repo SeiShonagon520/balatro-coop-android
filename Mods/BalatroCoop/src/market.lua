@@ -277,6 +277,10 @@ return function(C)
     function S.can_sell_owned(card)
         return card and not card.ability.eternal and card:can_sell_card()
     end
+    function S.can_use_owned(card)
+        return card and card.ability.consumeable and card:can_use_consumeable()
+    end
+
     function S.afford(cost)
         return (G.GAME.dollars or 0) - (G.GAME.bankrupt_at or 0) >= cost
     end
@@ -322,7 +326,7 @@ return function(C)
                 return S.can_sell_owned(card)
             end
             if t.kind == "USE" then
-                return card.ability.consumeable and card:can_use_consumeable()
+                return S.can_use_owned(card)
             end
         end
         return true

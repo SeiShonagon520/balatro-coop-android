@@ -39,7 +39,11 @@ When Windows asks, allow **Balatro** on the **Private** network you trust. Both 
 
 - After a brief disconnect, the client can reconnect to the running room.
 - After leaving the room or restarting the game, both players can resume from a checkpoint saved on both devices. Compatible v5 saves require confirmation.
-- With extra mods enabled, both players should use 0.4.2 with matching mod configurations. Host a LAN room or use the v0.4.2 dedicated server. Keep the same configuration when resuming a saved run.
+- With extra mods enabled, both players should use 0.4.3 with matching mod configurations. Host a LAN room or use a dedicated server running v0.4.2 or later. Keep the same configuration when resuming a saved run.
+
+## Match reports
+
+Choose **Export HTML report** from the scoreboard during a run, at results, or in co-op history. The HTML includes each player's contribution, best and average hands, round MVPs, and match medals. Open it offline from the game save folder on Windows or Downloads → BalatroCoop on Android 10 and later.
 
 ## Compatibility
 

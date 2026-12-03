@@ -27,9 +27,15 @@ return function(C)
         ["NEXT ROUND"] = "下一回合",
         ["USE"] = "使用",
         ["Drop to sell"] = "拖到此处出售",
+        ["Drop to confirm sale"] = "拖到此处确认",
+        ["Selected card"] = "已选卡牌",
+        ["SELL"] = "出售",
+        ["CONFIRM SALE"] = "确认出售",
+        ["CANCEL"] = "取消",
+        ["Use unavailable"] = "暂不可用",
         ["ETERNAL"] = "永恒",
         ["Select a card to inspect or buy"] = "点击商品查看详情或购买",
-        ["Click your cards above to sell, use or reorder"] = "点击自己的牌可出售或使用，也可拖动出售或调整顺序",
+        ["Click your cards above to sell, use or reorder"] = "选中自己的牌后可使用或出售，拖动可调整顺序",
         ["Shared stock / personal money / vouchers benefit both players"] = "库存共享，资金独立；优惠券购买后双方生效",
         ["Preparing shared shop..."] = "正在准备共享商店……",
         ["Waiting for both players..."] = "等待双方进入商店……",
@@ -351,6 +357,8 @@ return function(C)
             N.hover = nil
         end
         N.selected = nil
+        N.confirm_sell = nil
+        N.action_press = nil
         N.drag = nil
         N.hits = {}
         for _, b in ipairs(N.boxes or {}) do
@@ -413,6 +421,18 @@ return function(C)
         -- Retain native ambient/hover shaders at low amplitude. Respect the
         -- user's reduced-motion option instead of forcing it globally.
         card.mouse_damping = 5
+        local highlight = card.highlight
+        card.highlight = function(self, selected)
+            highlight(self, selected)
+            if not self.coop_owner then return end
+            for _, key in ipairs({ "buy_button", "sell_button", "use_button" }) do
+                local action = self.children[key]
+                if action then
+                    action:remove()
+                    self.children[key] = nil
+                end
+            end
+        end
         passive(card)
         return card
     end
@@ -612,7 +632,6 @@ return function(C)
             N.hover:stop_hover()
             N.hover = nil
         end
-        N.selected = nil
         for _, area in pairs(N.areas) do
             S.clear_area(area)
         end
@@ -646,6 +665,7 @@ return function(C)
             N.hover:stop_hover()
             N.hover = nil
         end
+        local selected_id = N.selected and N.selected.coop_real_id
         N.selected = nil
         for _, side in ipairs({ "left", "right" }) do
             local id = side == "left" and 1 or 2
@@ -664,6 +684,10 @@ return function(C)
                             card.coop_owner = id
                             card.coop_real_id = saved.sort_id
                             card.coop_group = k
+                            if id == C.state.room.player_id and selected_id == card.coop_real_id then
+                                N.selected = card
+                                card:highlight(true)
+                            end
                         end
                     end
                 end
@@ -678,6 +702,7 @@ return function(C)
             N.values[side] =
                 S.ui_text("P" .. id .. (id == C.state.room.player_id and " / YOU" or " / PARTNER"))
         end
+        if not N.selected then N.confirm_sell = nil end
     end
     function N.select_stock(slot)
         if not S.epoch or not S.rev then
@@ -888,7 +913,8 @@ return function(C)
     end
 
     local function moved(drag, x, y)
-        return math.abs(x - drag.x) + math.abs(y - drag.y) > 8
+        local dx, dy = x - drag.x, y - drag.y
+        return dx * dx + dy * dy > 14 * 14
     end
 
     local function sell_zone(drag, width, height)
@@ -910,10 +936,72 @@ return function(C)
         lg.rectangle("line", rect.x, rect.y, rect.w, rect.h, 10, 10)
         local font = G.LANG and G.LANG.font and G.LANG.font.FONT or lg.getFont()
         lg.setFont(font)
-        local text = S.ui_text("Drop to sell")
+        local text = S.ui_text(card.ability.consumeable and "Drop to confirm sale" or "Drop to sell")
         local size = math.min(24 / font:getHeight(), (rect.w - 14) / math.max(font:getWidth(text), 1))
         lg.printf(text, rect.x, rect.y + 17, rect.w / size, "center", 0, size, size)
         lg.printf("$" .. tostring(card.sell_cost), rect.x, rect.y + 49, rect.w / size, "center", 0, size, size)
+        lg.pop()
+    end
+
+    local action_y, action_height = 262, 40
+
+    local function select_owned(card)
+        if N.selected == card then return end
+        if N.selected then N.selected:highlight(false) end
+        N.selected, N.confirm_sell = card, nil
+        if card then card:highlight(true) end
+    end
+
+    function N.draw_inventory_actions(width)
+        local selected = N.selected
+        local card = selected and S.owned(selected.coop_real_id)
+        if not card or (N.drag and N.drag.moved) then return end
+
+        local lg = love.graphics
+        local font = G.LANG and G.LANG.font and G.LANG.font.FONT or lg.getFont()
+        local text_scale = 21 / font:getHeight()
+        local y, h, button_w = action_y, action_height, 155
+        local right = width - 16 - button_w
+        local left = right - button_w - 12
+        local unavailable, cost = busy(), "$" .. tostring(card.sell_cost or 0)
+        local confirm = N.confirm_sell == card.sort_id
+        local function action(x, label, kind, color, enabled)
+            lg.setColor(color[1], color[2], color[3], enabled and 1 or 0.45)
+            lg.rectangle("fill", x, y, button_w, h, 8, 8)
+            lg.setColor(1, 1, 1, enabled and 1 or 0.7)
+            lg.printf(label, x + 6, y + 10, (button_w - 12) / text_scale, "center", 0, text_scale, text_scale)
+            if enabled then
+                N.hits[#N.hits + 1] = { kind = "inventory_action", action = kind, card_id = card.sort_id,
+                    x = x, y = y, w = button_w, h = h }
+            end
+        end
+
+        lg.push("all")
+        lg.setFont(font)
+        lg.setColor(0.08, 0.12, 0.14, 0.96)
+        lg.rectangle("fill", 300, y, width - 312, h, 8, 8)
+        lg.setColor(0.9, 0.95, 0.97, 1)
+        local name = card.ability.name or ""
+        if localize and card.config and card.config.center then
+            local center = card.config.center
+            name = localize({ type = "name_text", set = center.set, key = center.key }) or name
+        end
+        local _, lines = font:getWrap(S.ui_text("Selected card") .. " · " .. tostring(name), (left - 326) / text_scale)
+        lg.print(lines[1] or "", 315, y + 10, 0, text_scale, text_scale)
+        if confirm then
+            action(left, S.ui_text("CONFIRM SALE") .. " " .. cost, "confirm", G.C.RED,
+                not unavailable and S.can_sell_owned(card))
+            action(right, S.ui_text("CANCEL"), "cancel", G.C.GREY, true)
+        else
+            if card.ability.consumeable then
+                local can_use = S.can_use_owned(card)
+                action(left, S.ui_text(can_use and "USE" or "Use unavailable"), "use", G.C.GREEN,
+                    not unavailable and can_use)
+            end
+            if S.can_sell_owned(card) then
+                action(right, S.ui_text("SELL") .. " " .. cost, "sell", G.C.RED, not unavailable)
+            end
+        end
         lg.pop()
     end
 
@@ -990,7 +1078,7 @@ return function(C)
             local inv = N.inventory[side]
             N.draw_box(
                 inv.box,
-                { x = side == "left" and 0 or (width + 30) / 2, y = 25, w = (width - 30) / 2, h = 252 },
+                { x = side == "left" and 0 or (width + 30) / 2, y = 25, w = (width - 30) / 2, h = 218 },
                 side,
                 { inv.jokers, inv.consumables }
             )
@@ -1028,15 +1116,17 @@ return function(C)
         end
         local popup = N.hover and N.hover.children.h_popup
         if popup then
-            local pw = math.min(310, popup.VT.w * 65)
+            local top = N.selected and N.hover.coop_owner and (action_y + action_height + 8) or 4
+            local pw = math.min(310, popup.VT.w * 65, (height - top - 30) * popup.VT.w / popup.VT.h)
             local ph = popup.VT.h * (pw / popup.VT.w)
             N.draw_box(popup, {
                 x = math.min(width - pw - 4, mx + 20),
-                y = math.max(4, math.min(height - 30 - ph, my + 20)),
+                y = math.max(top, math.min(height - 30 - ph, my + 20)),
                 w = pw,
                 h = ph,
             })
         end
+        N.draw_inventory_actions(width)
         N.draw_cursor("SHOP", true)
         lg.pop()
     end
@@ -1045,24 +1135,27 @@ return function(C)
             return
         end
         x, y = S.pointer(x, y)
+        N.action_press = nil
         for i = #(N.hits or {}), 1, -1 do
             local hit = N.hits[i]
-            if x >= hit.x and x < hit.x + hit.w and y >= hit.y and y < hit.y + hit.h then
+            if contains(hit, x, y) then
+                if hit.kind == "inventory_action" then
+                    N.action_press = { action = hit.action, card_id = hit.card_id, x = x, y = y }
+                    return
+                end
                 if hit.kind == "card" then
                     if hit.card.coop_slot then
+                        select_owned(nil)
                         local current = S.selections and S.selections[C.state.room.player_id]
                         N.select_stock(current == hit.card.coop_slot and 0 or hit.card.coop_slot)
                         N.sync_selection()
                         return
                     end
                     if hit.card.coop_owner and hit.card.coop_owner ~= C.state.room.player_id then
+                        select_owned(nil)
                         return
                     end
-                    if N.selected and N.selected ~= hit.card then
-                        N.selected:highlight(false)
-                    end
-                    N.selected = hit.card
-                    hit.card:highlight(not hit.card.highlighted)
+                    select_owned(hit.card)
                     if hit.card.coop_owner == C.state.room.player_id and not busy() then
                         N.drag = {
                             card = hit.card,
@@ -1102,12 +1195,6 @@ return function(C)
                     S.request("REROLL", 0, G.GAME.current_round.reroll_cost)
                 elseif card and card.coop_slot then
                     S.request("BUY", card.coop_slot, S.items[card.coop_slot].save.cost)
-                elseif card and card.coop_owner == C.state.room.player_id then
-                    if action == "sell_card" then
-                        S.request("SELL", card.coop_real_id, 0)
-                    elseif action == "use_card" then
-                        S.request("USE", card.coop_real_id, 0)
-                    end
                 end
                 return
             end
@@ -1116,10 +1203,7 @@ return function(C)
             N.select_stock(0)
             N.sync_selection()
         end
-        if N.selected then
-            N.selected:highlight(false)
-            N.selected = nil
-        end
+        select_owned(nil)
     end
     function S.local_hud()
         local d = S.base_hud()
@@ -1135,15 +1219,46 @@ return function(C)
     end
 
     function N.release_drag(x, y, button)
-        local drag = N.drag
-        N.drag = nil
+        if button ~= 1 then return end
+        local drag, press = N.drag, N.action_press
+        N.drag, N.action_press = nil, nil
+        if press and S.visible() and not G.OVERLAY_MENU then
+            local px, py = S.pointer(x, y)
+            local card = N.selected and N.selected.coop_real_id == press.card_id and S.owned(press.card_id)
+            if not card or moved(press, px, py) then return end
+            for _, hit in ipairs(N.hits or {}) do
+                if hit.kind == "inventory_action" and hit.action == press.action
+                    and hit.card_id == press.card_id and contains(hit, px, py)
+                then
+                    if press.action == "cancel" then
+                        N.confirm_sell = nil
+                    elseif not busy() then
+                        if press.action == "sell" then
+                            N.confirm_sell = card.sort_id
+                        elseif press.action == "confirm" and N.confirm_sell == card.sort_id and S.can_sell_owned(card) then
+                            N.confirm_sell = nil
+                            S.request("SELL", card.sort_id, 0)
+                        elseif press.action == "use" and S.can_use_owned(card) then
+                            S.request("USE", card.sort_id, 0)
+                        end
+                    end
+                    return
+                end
+            end
+            return
+        end
         if drag and button == 1 and S.visible() and not G.OVERLAY_MENU and not busy() then
             local px, py = S.pointer(x, y)
             if drag.moved or moved(drag, px, py) then
                 local _, _, _, width, height = S.viewport(love.graphics.getDimensions())
-                local zone = sell_zone(drag, width, height)
+                local zone, card = sell_zone(drag, width, height)
                 if zone and contains(zone, px, py) then
-                    S.request("SELL", drag.card.coop_real_id, 0)
+                    if card.ability.consumeable then
+                        select_owned(drag.card)
+                        N.confirm_sell = card.sort_id
+                    else
+                        S.request("SELL", drag.card.coop_real_id, 0)
+                    end
                     return
                 end
                 for _, hit in ipairs(N.hits or {}) do

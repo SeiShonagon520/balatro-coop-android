@@ -601,6 +601,15 @@ return function(C)
                 C.show_coop_stats()
             end
         end
+        G.FUNCS.coop_export_html = function(e)
+            local view = e.config.ref_table
+            local ok, status = pcall(C.export_coop_report, view.outcome, view.record)
+            if not ok then
+                C.log.info("Unable to export the co-op report")
+                status = C.report_text("Report could not be saved")
+            end
+            C.show_coop_stats(view.outcome, view.record, view.back, status)
+        end
         G.FUNCS.coop_result_stats = function()
             C.show_coop_stats(C.state.room.result_outcome, nil, "coop_result_back")
         end
@@ -1125,6 +1134,7 @@ return function(C)
                 decks = { p[4], p[5] },
                 pending_start = true, run_id = p[6], player_id = id,
             }
+            C.state.report_rounds = {}
             C.state.room.lobby_launched = true
             C.state.room.peer_disconnected = false
             C.state.ui.lobby_open = false
