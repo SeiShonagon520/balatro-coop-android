@@ -5,8 +5,8 @@
 **手机与电脑一起打盲注、逛共享商店，安卓还可在游戏内搜索与安装模组。**
 
 <p>
-  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.0/BalatroCoop-0.4.0-Android.apk"><img src="https://img.shields.io/badge/GitHub-Android_APK-238636?style=for-the-badge&logo=android&logoColor=white" alt="下载 Android APK"></a>
-  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.0/BalatroCoop-0.4.0-Mod.zip"><img src="https://img.shields.io/badge/GitHub-PC_/_Mod_更新包-1f6feb?style=for-the-badge" alt="下载 Mod 更新包"></a>
+  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.1/BalatroCoop-0.4.1-Android.apk"><img src="https://img.shields.io/badge/GitHub-Android_APK-238636?style=for-the-badge&logo=android&logoColor=white" alt="下载 Android APK"></a>
+  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.1/BalatroCoop-0.4.1-Mod.zip"><img src="https://img.shields.io/badge/GitHub-PC_/_Mod_更新包-1f6feb?style=for-the-badge" alt="下载 Mod 更新包"></a>
 </p>
 
 <p>
@@ -23,7 +23,7 @@
 
 <p>
   <a href="#核心特性">核心特性</a> ·
-  <a href="#040-游戏内模组管理">模组管理</a> ·
+  <a href="#游戏内模组管理">模组管理</a> ·
   <a href="#快速下载">快速下载</a> ·
   <a href="#新手安装教程">安装教程</a> ·
   <a href="#怎么和朋友联机">联机玩法</a> ·
@@ -46,7 +46,7 @@
 - **断线重连 & 共同存档续玩**：支持短暂掉线自动接回、退房后从双方共同检查点续档，也支持直接导入单人存档开启联机。
 - **全中文界面 & 小白一键脚本**：全量中文本地化界面，仓库附带手机 ADB 装机、PC 自动备份安装、一键开服脚本。
 
-## 0.4.0 游戏内模组管理
+## 游戏内模组管理
 
 安卓主菜单点 **「模组 → 发现与管理」**，就能浏览 Thunderstore。搜索名称或作者，选定版本并点「安装此版本」。确认安装成功后重启游戏。
 
@@ -64,15 +64,17 @@
 
 | 使用场景 | 推荐文件 | 下载地址 |
 | --- | --- | --- |
-| **安卓手机全新安装**（免 Root） | `BalatroCoop-0.4.0-Android.apk` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.0/BalatroCoop-0.4.0-Android.apk) |
-| **更新旧版 / Windows PC 跨端联机** | `BalatroCoop-0.4.0-Mod.zip` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.0/BalatroCoop-0.4.0-Mod.zip) |
+| **安卓安装或覆盖更新**（免 Root） | `BalatroCoop-0.4.1-Android.apk` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.1/BalatroCoop-0.4.1-Android.apk) |
+| **更新旧版 / Windows PC 跨端联机** | `BalatroCoop-0.4.1-Mod.zip` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.1/BalatroCoop-0.4.1-Mod.zip) |
 
 > [!IMPORTANT]
-> - **覆盖更新**：0.4.0 延用正式 0.3.0 签名。已在安卓模拟器验证可覆盖正式 0.3.0。签名不同的旧包请先保留旧安装并备份存档。
-> - **系统版本**：安卓应用信息与游戏主菜单均显示 `0.4.0`，主菜单同时标注安卓移植署名「诺子小姐」。
+> - **覆盖更新**：0.4.1 沿用正式 0.3.0 和 0.4.0 的签名，可直接覆盖安装。签名不同的旧包请先保留旧安装并备份存档。
+> - **系统版本**：安卓应用信息与游戏主菜单均显示 `0.4.1`，主菜单同时标注安卓移植署名「诺子小姐」。
 > - **系统页大小兼容**：整合 APK 已在 **4 KB 页大小**安卓环境验证；底包原生库在 **16 KB 页大小**测试环境启动失败。
 
-**版本基线**：`Balatro 1.0.1o-FULL` · `BalatroCoop 0.4.0` · `Steamodded 26.829.0` · `Lovely 0.10.0`（安卓）· 联机协议 **`BCOOP_3`**（双方与房间服需保持一致）。
+**版本基线**：`Balatro 1.0.1o-FULL` · `BalatroCoop 0.4.1` · `Steamodded 26.829.0` · `Lovely 0.10.0`（安卓）· 联机协议 **`BCOOP_3`**（双方与房间服需保持一致）。
+
+[查看 v0.4.1 更新说明](https://github.com/SeiShonagon520/balatro-coop-android/releases/tag/v0.4.1)，了解 Boss 盲注重置同步修复与共享成就。
 
 旧版 0.3.0 仍可从 [GitHub 历史发行页](https://github.com/SeiShonagon520/balatro-coop-android/releases/tag/v0.3.0) 或 [夸克旧版镜像](https://pan.quark.cn/s/6b6262d9fd8d) 下载。
 
@@ -82,20 +84,20 @@
 
 #### 方法 A：直接在手机上安装（最简单，无需电脑）
 
-1. 从上方 GitHub 链接下载 `BalatroCoop-0.4.0-Android.apk` 并安装。
+1. 从上方 GitHub 链接下载 `BalatroCoop-0.4.1-Android.apk` 并安装。
 2. **首次打开游戏**：程序会自动解压内置 Mod 并自动关闭一次（约 1~2 秒，属正常现象）。
 3. **再次打开游戏**：主菜单即可看到「**双人联机**」和「**模组**」按钮。
 
 #### 方法 B：电脑 USB 一键安装
 
 1. 手机开启「开发者选项 → USB 调试」并连接电脑。
-2. 将下载好的 APK 拖放到 [`scripts/一键安装到手机_ADB.bat`](scripts/一键安装到手机_ADB.bat) 图标上（或放入同一文件夹双击运行），脚本会自动完成安装并触发首次 Mod 释放。
+2. 将下载好的 APK 拖放到 [`scripts/一键安装到手机_ADB.bat`](scripts/一键安装到手机_ADB.bat) 图标上，脚本会自动完成安装并触发首次 Mod 释放。
 
 ### Windows PC 端（手机与电脑跨端联机用）
 
 - **一键脚本安装（推荐）**：
   1. 先完全关闭《Balatro》，确认 PC 端已安装 Lovely 注入器和 Steamodded。
-  2. 把 `BalatroCoop-0.4.0-Mod.zip` 拖放到 [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) 上（或下载仓库后直接双击运行）。
+  2. 把 `BalatroCoop-0.4.1-Mod.zip` 拖放到 [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) 上。
   3. 脚本会自动将旧版 Mod 和 1 号存档槽备份至 `%APPDATA%\Balatro\BalatroCoop_Backup_时间戳\`，然后写入新版。
 - **手动安装**：将压缩包内的 `BalatroCoop` 文件夹解压覆盖至 `%APPDATA%\Balatro\Mods\BalatroCoop`。
 
@@ -118,8 +120,8 @@
 
 ### 装了额外 Mod 怎么联机
 
-- **无额外 Mod**：0.4.0 保留 `BCOOP_3`，可继续使用 0.3.0 独立房间服。
-- **启用额外 Mod**：双方使用 0.4.0，启用相同的 Mod 与框架版本，并通过 0.4.0 的局域网房间或新版独立房间服联机。准备前核对双方配置，第三方玩法兼容仍需实测。
+- **无额外 Mod**：0.4.1 保留 `BCOOP_3`，可继续使用 0.3.0 独立房间服。
+- **启用额外 Mod**：双方使用 0.4.1，启用相同的 Mod 与框架版本，并通过局域网房间或新版独立房间服联机。准备前核对双方配置，第三方玩法兼容仍需实测。
 - **存档**：不同模组配置使用各自的联机检查点。续玩前启用原对局的那套 Mod。
 
 ### 界面预览
@@ -180,7 +182,7 @@
 <br>
 请依次排查：
 1. 双方是否在同一个 Wi-Fi 或同一台手机的热点下（部分校园网 / 公共 Wi-Fi 会开启「AP 隔离」拦截局域网互通，建议改用手机热点）；
-2. 双方版本是否完全一致（均为 <code>v0.4.0</code> / 协议 <code>BCOOP_3</code>）；
+2. 双方版本是否完全一致（均为 <code>v0.4.1</code> / 协议 <code>BCOOP_3</code>）；
 3. 若使用电脑或云服务器开服，确认防火墙 / 安全组已放行 TCP <code>47291</code> 端口。
 </details>
 
@@ -216,7 +218,7 @@ python3 scripts/balatro_coop_server.py --port 47291 --checkpoint-file /your/pers
 
 原版双人合作 Mod 由 **MAVU** 开发。**诺子小姐** 维护本仓库的安卓移植、触屏适配、中文本地化及独立房间服。游戏《Balatro》的著作权归原权利方所有。
 
-[Mod 许可证 (MIT)](Mods/BalatroCoop/LICENSE) · [第三方声明](Mods/BalatroCoop/THIRD_PARTY_NOTICES.md) · [更新日志](Mods/BalatroCoop/CHANGELOG.md) · [提交 Issue / 反馈问题](https://github.com/SeiShonagon520/balatro-coop-android/issues)
+[Mod 许可证 (MIT)](Mods/BalatroCoop/LICENSE) · [第三方声明](Mods/BalatroCoop/THIRD_PARTY_NOTICES.md) · [更新日志](https://github.com/SeiShonagon520/balatro-coop-android/releases) · [提交 Issue / 反馈问题](https://github.com/SeiShonagon520/balatro-coop-android/issues)
 
 ---
 
@@ -224,4 +226,4 @@ python3 scripts/balatro_coop_server.py --port 47291 --checkpoint-file /your/pers
   如果这个项目帮到你和朋友愉快开黑，欢迎点一个 <b>Star</b> 支持一下！
 </div>
 
-[查看版本与移植署名](docs/images/09-release-watermark.png)
+[主菜单中的移植署名（v0.4.0 截图）](docs/images/09-release-watermark.png)

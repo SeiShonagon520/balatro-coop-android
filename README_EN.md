@@ -5,8 +5,8 @@
 **Play blinds together across Android and Windows, share a shop, reconnect mid-run, and resume from a shared checkpoint.**
 
 <p>
-  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.0/BalatroCoop-0.4.0-Android.apk"><img src="https://img.shields.io/badge/GitHub-Android_APK-238636?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK"></a>
-  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.0/BalatroCoop-0.4.0-Mod.zip"><img src="https://img.shields.io/badge/GitHub-PC_/_Mod_Update-1f6feb?style=for-the-badge" alt="Download Mod Update"></a>
+  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.1/BalatroCoop-0.4.1-Android.apk"><img src="https://img.shields.io/badge/GitHub-Android_APK-238636?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK"></a>
+  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.1/BalatroCoop-0.4.1-Mod.zip"><img src="https://img.shields.io/badge/GitHub-PC_/_Mod_Update-1f6feb?style=for-the-badge" alt="Download Mod Update"></a>
 </p>
 
 <p>
@@ -23,6 +23,7 @@
 
 <p>
   <a href="#highlights">Highlights</a> ·
+  <a href="#in-game-mod-manager">Mod Manager</a> ·
   <a href="#download">Download</a> ·
   <a href="#quick-start">Quick Start</a> ·
   <a href="#helper-scripts">Helper Scripts</a> ·
@@ -45,7 +46,7 @@
 - **Reconnect & shared checkpoints**: Auto-rejoin brief drops, resume from the latest dual-confirmed checkpoint, or start co-op from a solo save.
 - **One-click helper scripts**: Ready-to-use scripts for USB ADB installation, Windows PC mod backup/install, and dedicated server launch.
 
-## 0.4.0 In-game Mod Manager
+## In-game Mod Manager
 
 On Android, open **Mods → Discover & manage** to browse Thunderstore. Search by name or author, choose a version, select **Install this version**, and restart the game.
 
@@ -63,25 +64,27 @@ On Android, open **Mods → Discover & manage** to browse Thunderstore. Search b
 
 | Goal | File | Links |
 | --- | --- | --- |
-| **Fresh install on Android** (no root) | `BalatroCoop-0.4.0-Android.apk` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.0/BalatroCoop-0.4.0-Android.apk) |
-| **Update existing install / join from Windows** | `BalatroCoop-0.4.0-Mod.zip` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.0/BalatroCoop-0.4.0-Mod.zip) |
+| **Install or upgrade on Android** (no root) | `BalatroCoop-0.4.1-Android.apk` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.1/BalatroCoop-0.4.1-Android.apk) |
+| **Update existing install / join from Windows** | `BalatroCoop-0.4.1-Mod.zip` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.1/BalatroCoop-0.4.1-Mod.zip) |
 
 > [!IMPORTANT]
-> - **In-place upgrade**: 0.4.0 uses the same signing key as the official 0.3.0 release. The upgrade was tested on an Android emulator. Keep the old installation and back up saves if it was signed with a different key.
-> - **Version and credits**: Android app info and the in-game watermark both show `0.4.0`. The main menu credits 诺子小姐 for the Android port.
+> - **In-place upgrade**: 0.4.1 uses the same signing key as the official 0.3.0 and 0.4.0 releases and can be installed over them. Keep the old installation and back up saves if it was signed with a different key.
+> - **Version and credits**: Android app info and the in-game watermark both show `0.4.1`. The main menu credits 诺子小姐 for the Android port.
 > - **Page-size compatibility**: Tested on **4 KB page-size** Android environments; the base package's native libraries failed to load in **16 KB page-size** test environments.
 
-**Version matrix**: `Balatro 1.0.1o-FULL` · `BalatroCoop 0.4.0` · `Steamodded 26.829.0` · `Lovely 0.10.0` (Android) · Protocol **`BCOOP_3`** (must match across both players and any dedicated server).
+**Version matrix**: `Balatro 1.0.1o-FULL` · `BalatroCoop 0.4.1` · `Steamodded 26.829.0` · `Lovely 0.10.0` (Android) · Protocol **`BCOOP_3`** (must match across both players and any dedicated server).
 
-For the previous 0.3.0 build, use the [GitHub archive](https://github.com/SeiShonagon520/balatro-coop-android/releases/tag/v0.3.0) or the [older Quark mirror](https://pan.quark.cn/s/6b6262d9fd8d).
+See the [v0.4.1 release notes](https://github.com/SeiShonagon520/balatro-coop-android/releases/tag/v0.4.1) for the Boss Blind reroll sync fix and shared achievements.
+
+For the older 0.3.0 build, use the [GitHub archive](https://github.com/SeiShonagon520/balatro-coop-android/releases/tag/v0.3.0) or the [older Quark mirror](https://pan.quark.cn/s/6b6262d9fd8d).
 
 ## Quick Start
 
 ### 1. Install on Android or Windows
 
-- **Android (phone only)**: Install `BalatroCoop-0.4.0-Android.apk`. On first launch it extracts bundled mods and exits once (1–2s)—open the app a second time to start playing.
+- **Android (phone only)**: Install `BalatroCoop-0.4.1-Android.apk`. On first launch it extracts bundled mods and exits once (1–2s)—open the app a second time to start playing.
 - **Android (PC USB one-click)**: Enable USB debugging, connect your phone, and drag the APK onto [`scripts/一键安装到手机_ADB.bat`](scripts/一键安装到手机_ADB.bat).
-- **Windows PC**: Close Balatro (requires Lovely + Steamodded) and drag `BalatroCoop-0.4.0-Mod.zip` onto [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) to auto-backup and install.
+- **Windows PC**: Close Balatro (requires Lovely + Steamodded) and drag `BalatroCoop-0.4.1-Mod.zip` onto [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) to auto-backup and install.
 
 ### 2. Start a co-op run
 
@@ -91,8 +94,8 @@ For the previous 0.3.0 build, use the [GitHub archive](https://github.com/SeiSho
 
 ### Play co-op with additional mods
 
-- **Without extra mods**: 0.4.0 keeps `BCOOP_3` and can still use the 0.3.0 dedicated server.
-- **With extra mods**: Both players use 0.4.0 and the same enabled mod and framework versions. Host through the 0.4.0 LAN room or use the updated dedicated server. Readiness checks the two profiles. Each third-party gameplay mod still needs co-op testing.
+- **Without extra mods**: 0.4.1 keeps `BCOOP_3` and can still use the 0.3.0 dedicated server.
+- **With extra mods**: Both players use 0.4.1 and the same enabled mod and framework versions. Host a LAN room or use the updated dedicated server. Readiness checks the two profiles. Each third-party gameplay mod still needs co-op testing.
 - **Saves**: Each mod profile has its own co-op checkpoints. Enable the run's original mod set before resuming.
 
 ### Screenshots
@@ -121,7 +124,7 @@ For the previous 0.3.0 build, use the [GitHub archive](https://github.com/SeiSho
 | Script | Platform | Purpose |
 | --- | --- | --- |
 | [`scripts/一键安装到手机_ADB.bat`](scripts/一键安装到手机_ADB.bat) | Windows | Install the APK over USB via ADB and trigger first-launch mod extraction (drag-and-drop supported) |
-| [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) | Windows | Back up existing PC `BalatroCoop` mod & Profile 1 save, then install/update from ZIP or repo |
+| [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) | Windows | Back up the existing PC `BalatroCoop` mod and Profile 1 save, then install the Mod ZIP you drop onto the script |
 | [`scripts/一键启动房间服.bat`](scripts/一键启动房间服.bat) | Windows | Check Python 3.10+, print local LAN IPv4 addresses, and launch the dedicated room server |
 | [`scripts/start_server.sh`](scripts/start_server.sh) | Linux / macOS | One-command launcher for the dedicated room server (defaults to TCP port `47291`) |
 
@@ -151,7 +154,7 @@ Back up your saves, uninstall the older differently signed build, and install th
 <details>
 <summary><b>3. My partner cannot connect to my room.</b></summary>
 <br>
-Verify that (1) both devices are on the same Wi-Fi without AP isolation (try a phone hotspot), (2) both sides run <code>v0.4.0</code> / <code>BCOOP_3</code>, and (3) TCP port <code>47291</code> is allowed through the firewall when using a dedicated server.
+Verify that (1) both devices are on the same Wi-Fi without AP isolation (try a phone hotspot), (2) both sides run <code>v0.4.1</code> / <code>BCOOP_3</code>, and (3) TCP port <code>47291</code> is allowed through the firewall when using a dedicated server.
 </details>
 
 <details>
@@ -186,6 +189,6 @@ Requires Python 3.10 or later. Reuse the same SQLite file across restarts. See [
 
 **MAVU** created the original BalatroCoop mod. **诺子小姐** maintains this repository's Android port, touch controls, Chinese localization, and dedicated server. Balatro belongs to its respective rights holders.
 
-[Mod license (MIT)](Mods/BalatroCoop/LICENSE) · [Third-party notices](Mods/BalatroCoop/THIRD_PARTY_NOTICES.md) · [Changelog](Mods/BalatroCoop/CHANGELOG.md) · [Report an issue](https://github.com/SeiShonagon520/balatro-coop-android/issues)
+[Mod license (MIT)](Mods/BalatroCoop/LICENSE) · [Third-party notices](Mods/BalatroCoop/THIRD_PARTY_NOTICES.md) · [Changelog](https://github.com/SeiShonagon520/balatro-coop-android/releases) · [Report an issue](https://github.com/SeiShonagon520/balatro-coop-android/issues)
 
-[Preview version watermark and port credits](docs/images/09-release-watermark.png)
+[Main-menu port credits (v0.4.0 screenshot)](docs/images/09-release-watermark.png)

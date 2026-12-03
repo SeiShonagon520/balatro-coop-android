@@ -4,7 +4,7 @@ Play together on Android and Windows with shared blind goals and shop stock. Bot
 
 ## Install
 
-Get the Android APK or Mod ZIP from the [release page](https://github.com/SeiShonagon520/balatro-coop-android/releases).
+Get the Android APK or Mod ZIP from the [latest release](https://github.com/SeiShonagon520/balatro-coop-android/releases/latest).
 
 - **Android.** Install the APK and open the game. If the game exits after extracting the bundled mods, open it again.
 - **Windows.** Close Balatro and install Lovely and Steamodded. Back up any existing BalatroCoop folder and extract the Mod ZIP to `%AppData%\Balatro\Mods`. Keep `BalatroCoop.json`, `main.lua`, `src`, and `lovely` together in a single `Mods\BalatroCoop` folder. The [Windows installation guide](https://github.com/SeiShonagon520/balatro-coop-android/blob/main/README_EN.md#quick-start) also links to the backup and installation script.
@@ -39,7 +39,7 @@ When Windows asks, allow **Balatro** on the **Private** network you trust. Both 
 
 - After a brief disconnect, the client can reconnect to the running room.
 - After leaving the room or restarting the game, both players can resume from a checkpoint saved on both devices. Compatible v5 saves require confirmation.
-- With extra mods enabled, use matching mod configurations and a 0.4.0 LAN host or an updated dedicated server. Keep the same configuration when resuming a saved run.
+- With extra mods enabled, both players should use 0.4.1 with matching mod configurations. Host a LAN room or use an updated dedicated server. Keep the same configuration when resuming a saved run.
 
 ## Compatibility
 
