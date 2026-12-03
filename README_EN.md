@@ -130,6 +130,11 @@ For the older 0.3.0 build, use the [GitHub archive](https://github.com/SeiShonag
 
 ## Export a Match Report
 
+[Open the full sample report](https://seishonagon520.github.io/balatro-coop-android/report-example.html)
+
+[![Sample co-op report showing contribution, bar, line, and radar charts](docs/images/10-report-example.png)](https://seishonagon520.github.io/balatro-coop-android/report-example.html)
+
+
 Open the scoreboard from the pause menu, results screen, or co-op history, then select **Export HTML report**. Doughnut, bar, line, and radar charts show score shares, per-round progress, and both players' performance. The report includes best hands, hand counts, averages, round MVPs, and match medals. The line chart uses locally recorded round settlements. The file opens offline.
 
 - Android 10 and later save the report to **Downloads → BalatroCoop** by default. Older Android versions can find reports through the game's directory in the system Files app.

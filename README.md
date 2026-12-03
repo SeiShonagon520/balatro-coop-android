@@ -157,6 +157,11 @@
 
 ## 导出对局战报
 
+[在线打开完整战报示例](https://seishonagon520.github.io/balatro-coop-android/report-example.html)
+
+[![双人战报测试示例，展示环形图、柱状图、折线图和雷达图](docs/images/10-report-example.png)](https://seishonagon520.github.io/balatro-coop-android/report-example.html)
+
+
 对局中从暂停菜单打开「战绩榜」，或从结算页、联机历史打开战绩，点击「导出 HTML 战报」。网页用环形图、柱状图、折线图和雷达图展示得分贡献、逐轮走势与双方表现，并列出最高单手、出牌次数、平均得分、单轮 MVP 和本局勋章。文件可离线打开，折线只显示本机记录的已结算轮次。
 
 - 安卓 10 及以上默认保存到「下载 → BalatroCoop」。较早的安卓版本可从系统文件应用访问游戏的战报目录。
