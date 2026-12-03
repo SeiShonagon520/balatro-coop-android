@@ -10,6 +10,16 @@ end }
 G = { GAME = { round_resets = {ante = 5} } }
 dofile("Mods/BalatroCoop/src/stats_report.lua")(C)
 SMODS.current_mod = nil -- Steamodded only sets this during initial mod loading.
+C.state.room.player_id = 1
+C.state.game = { players = { [2] = { dollars = -3, jokers = {{key = "j_joker", name = "Peer <Joker>", edition = "foil"}} } } }
+G.GAME.dollars = 19
+G.jokers = { cards = {{ config = { center = { key = "j_joker", name = "Local Joker" } }, edition = { holo = true } }} }
+local current = C.coop_report()
+assert(current.players[1].money == 19 and current.players[2].money == -3)
+assert(current.players[1].jokers[1].name == "Local Joker" and current.players[2].jokers[1].edition == "闪箔")
+local player_html = C.render_coop_report(current)
+assert(player_html:find('href="#player-1"', 1, true) and player_html:find('href="#player-2"', 1, true))
+assert(player_html:find("Peer &lt;Joker&gt;",1,true) and player_html:find("−$3",1,true))
 local blank = C.coop_report()
 assert(blank.ante == 5 and not blank.mvp and not blank.players[1].share and #blank.medals == 0)
 assert(C.render_coop_report(blank):find("暂未记录分数", 1, true))
@@ -30,9 +40,14 @@ local saved = {
     outcome = "WIN", player_id = 1, ante = 8, stake = 3,
     seed = '<script>alert("seed")</script>', saved_at = "2026-12-03 12:34",
     report_rounds = {
-        {round = 1, p1 = 320, p2 = 245}, {round = 2, p1 = 1410, p2 = 940},
+        {round = 1, p1 = 320, p2 = 245, p1_money = 8, p2_money = 7},
+        {round = 2, p1 = 1410, p2 = 940, p1_money = 11, p2_money = 12},
         {round = 4, p1 = 17738, p2 = 10820}, {round = 5, p1 = 81500, p2 = 45220},
         {round = 6, p1 = 241982, p2 = 120438},
+    },
+    details = {
+        { money = 48, jokers = {{key = "j_joker", name = "Joker", edition = "基础版"}} },
+        { money = 27, jokers = {{key = "j_blueprint", name = "Blueprint", edition = "闪箔"}} },
     },
     stats = { p1_total = 241982, p2_total = 120438, p1_hands = 13, p2_hands = 11,
         p1_best = 88240, p2_best = 41397, p1_best_hand = "<Flush> & straight",
@@ -49,6 +64,9 @@ assert(not html:find("<script", 1, true) and not html:find("https://", 1, true))
 assert(html:find("data:font/woff2;base64,", 1, true))
 assert(html:find('id="contribution"', 1, true) and html:find('id="comparison"', 1, true))
 assert(html:find('id="trend"', 1, true) and html:find('id="radar"', 1, true))
+assert(html:find('id="economy"', 1, true) and html:find("Blueprint", 1, true))
+assert(html:find('$48', 1, true) and html:find('$12', 1, true))
+assert(html:find('class="radar-edge', 1, true) and html:find('class="chart-table"', 1, true))
 local _, segments = html:gsub('<i class="trend%-segment ', "")
 assert(segments == 6, "Missing rounds must interrupt the line for both players")
 assert(html:find("<tr><td>4</td><td>17738</td><td>10820</td></tr>", 1, true))

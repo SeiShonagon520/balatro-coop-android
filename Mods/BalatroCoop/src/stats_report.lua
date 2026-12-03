@@ -30,6 +30,20 @@ return function(C)
         ["Player comparison"] = "双人对比",
         ["Cumulative score by round"] = "逐轮累计得分",
         ["Performance radar"] = "表现雷达图",
+        ["Recorded balance"] = "记录余额",
+        ["Balance by round"] = "逐轮资金",
+        ["Joker lineup"] = "小丑牌阵容",
+        ["No Jokers held"] = "当前没有小丑牌",
+        ["Lineup not recorded"] = "这场对局没有记录阵容",
+        ["Balance not recorded"] = "暂无资金记录",
+        ["Record uses the latest synced balance and lineup."] = "余额与阵容来自最近一次同步。",
+        ["Base edition"] = "基础版",
+        ["Foil"] = "闪箔",
+        ["Holographic"] = "全息",
+        ["Polychrome"] = "多彩",
+        ["Negative"] = "负片",
+        ["Round figures"] = "本局数据",
+        ["Jokers held"] = "持有小丑牌",
         ["No settled round records available"] = "暂无已结算回合记录",
         ["Round details"] = "逐轮明细",
         ["Round"] = "回合",
@@ -72,12 +86,85 @@ return function(C)
         return number and number > 0 and number < math.huge and number or 0
     end
 
+    local function balance(value)
+        local amount = tonumber(value)
+        if amount and amount == amount and math.abs(amount) < math.huge then return amount end
+    end
+
+    local function edition_label(key)
+        local kind = type(key) == "string" and key:gsub("^e_", "") or "base"
+        local labels = { base = "Base edition", foil = "Foil", holo = "Holographic", polychrome = "Polychrome", negative = "Negative" }
+        return labels[kind] and tr(labels[kind]) or kind
+    end
+
+    local function joker_lineup(cards, native)
+        if type(cards) ~= "table" then return end
+        local lineup = {}
+        for _, card in ipairs(cards) do
+            if #lineup == 80 then break end
+            if type(card) == "table" then
+                local current = native and card.config and card.config.center
+                local key = current and current.key or card.key
+                if type(key) == "string" and key:match("^j_[%w_%-]+$") then
+                    local centers = G and G.P_CENTERS
+                    local center = current or centers and centers[key]
+                    local name = center and center.name or card.name or key
+                    if center and localize then
+                        local translated = localize({ type = "name_text", set = center.set, key = key })
+                        if type(translated) == "string" and translated ~= "" and translated ~= "ERROR" then name = translated end
+                    end
+                    local edition = card.edition
+                    if native and type(edition) == "table" then
+                        edition = edition.key or edition.type or (edition.foil and "foil") or (edition.holo and "holo")
+                            or (edition.polychrome and "polychrome") or (edition.negative and "negative")
+                    end
+                    lineup[#lineup + 1] = { key = key, name = tostring(name), edition = edition_label(edition) }
+                end
+            end
+        end
+        return lineup
+    end
+
+    function C.report_player_snapshot()
+        local details = {}
+        local local_id = C.state.room.player_id
+        local received = C.state.game and C.state.game.players or {}
+        for id = 1, 2 do
+            local player = received[id] or {}
+            local local_game = id == local_id and G and G.GAME
+            local wallet = local_game and balance(local_game.dollars) or balance(player.dollars)
+            local jokers
+            if local_game and G.jokers then
+                jokers = joker_lineup(G.jokers.cards, true)
+            else
+                jokers = joker_lineup(player.jokers)
+            end
+            details[id] = { money = wallet, jokers = jokers }
+        end
+        return details
+    end
+
+    function C.report_balance(amount)
+        amount = balance(amount)
+        if amount == nil then return "—" end
+        return (amount < 0 and "−$" or "$") .. C.report_score(math.abs(amount))
+    end
+
     function C.record_coop_round(round)
         if not C.state.report_stats_synced then return end
         local points = C.state.report_rounds or {}
         if points[#points] and points[#points].round >= round then return end
         local stats = C.state.stats
-        points[#points + 1] = { round = round, p1 = positive(stats.p1_total), p2 = positive(stats.p2_total) }
+        local local_id = C.state.room.player_id
+        local received = C.state.game and C.state.game.players or {}
+        local function money(id)
+            if id == local_id and G and G.GAME then return balance(G.GAME.dollars) end
+            return balance(received[id] and received[id].dollars)
+        end
+        points[#points + 1] = {
+            round = round, p1 = positive(stats.p1_total), p2 = positive(stats.p2_total),
+            p1_money = money(1), p2_money = money(2),
+        }
         if #points > 64 then table.remove(points, 1) end
         C.state.report_rounds = points
     end
@@ -96,7 +183,8 @@ return function(C)
         local room = C.state.room
         local run = room.lobby_launch
         local game = G and G.GAME
-        local stats = record and record.stats or C.state.stats or {}
+        local stats = (record and record.stats or not record and C.state.stats) or {}
+        local details = (record and record.details or not record and C.report_player_snapshot()) or {}
         local report = {
             outcome = outcome or (record and record.outcome),
             date = record and record.saved_at or os.date("%Y-%m-%d %H:%M"),
@@ -119,6 +207,7 @@ return function(C)
                 if round > 0 and (not previous or round > previous.round) then
                     report.rounds[#report.rounds + 1] = {
                         round = round, p1 = positive(point.p1), p2 = positive(point.p2),
+                        p1_money = balance(point.p1_money), p2_money = balance(point.p2_money),
                     }
                 end
             end
@@ -129,8 +218,10 @@ return function(C)
             local total, hands = positive(stats[prefix .. "total"]), positive(stats[prefix .. "hands"])
             local hand = stats[prefix .. "best_hand"]
             local caption = report.player_id and tr(id == report.player_id and "You" or "Partner")
+            local snapshot = details[id] or {}
             report.players[id] = {
                 id = id, total = total, hands = hands,
+                money = balance(snapshot.money), jokers = snapshot.jokers,
                 best = positive(stats[prefix .. "best"]), mvps = positive(stats[prefix .. "mvps"]),
                 best_hand = type(hand) == "string" and hand ~= "" and hand or "—",
                 average = hands > 0 and total / hands or nil,
@@ -204,6 +295,12 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offs
 section{margin-bottom:32px;scroll-margin-top:24px}
 h2{font-size:1.5rem;line-height:2rem;margin:0 0 16px;display:flex;gap:8px;align-items:center;text-wrap:balance}
 h3{font-size:1.125rem;line-height:1.75rem;margin:0}
+.player:target{border-color:var(--accent)}
+.player-jokers{margin-top:24px}
+.player-jokers ul{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px}
+.player-jokers li{display:grid;gap:4px;padding:12px;background:var(--raised);border-radius:4px;overflow-wrap:anywhere;font-size:.875rem}
+.player-jokers small{font-size:.75rem;color:var(--muted)}
+.player-jokers .icon{color:var(--accent)}
 .icon{font-family:BCPhosphor;font-weight:400;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .p1{--accent:var(--p1)}
 .p2{--accent:var(--p2)}
@@ -242,7 +339,14 @@ footer{margin-block:24px 40px}
         local function player_card(player)
             local role = player.caption and '<div class="subhead">' .. esc(player.caption) .. '</div>' or ""
             local badge = report.mvp == player.id and '<span class="tag">' .. icon("trophy") .. " MVP</span>" or ""
-            return '<article class="player p' .. player.id .. '"><div class="player-head"><span class="emblem">'
+            local jokers = {}
+            for _, joker in ipairs(player.jokers or {}) do
+                jokers[#jokers + 1] = '<li>' .. icon("cards") .. '<strong>' .. esc(joker.name)
+                    .. '</strong><small>' .. esc(joker.edition) .. '</small></li>'
+            end
+            local lineup = #jokers > 0 and '<ul>' .. table.concat(jokers) .. '</ul>'
+                or '<p class="subhead">' .. tr(player.jokers and "No Jokers held" or "Lineup not recorded") .. '</p>'
+            return '<article id="player-' .. player.id .. '" class="player p' .. player.id .. '"><div class="player-head"><span class="emblem">'
                 .. icon(player.id == 1 and "spade" or "heart") .. '</span><div><h3>' .. player.label .. '</h3>' .. role
                 .. '</div>' .. badge .. '</div><strong class="score">' .. esc(C.report_score(player.total))
                 .. '</strong><span class="subhead">' .. tr("Score contribution") .. ' · ' .. C.report_percent(player)
@@ -251,7 +355,9 @@ footer{margin-block:24px 40px}
                 .. metric("Average per hand", C.report_score(player.average), "trend-up")
                 .. metric("Best single hand", C.report_score(player.best), "lightning", player.best_hand)
                 .. metric("Round MVPs", player.mvps, "medal")
-                .. '</dl></article>'
+                .. metric("Recorded balance", C.report_balance(player.money), "trend-up")
+                .. metric("Jokers held", player.jokers and #player.jokers or "—", "cards")
+                .. '</dl><section class="player-jokers"><h3>' .. tr("Joker lineup") .. '</h3>' .. lineup .. '</section></article>'
         end
 
         local a, b = report.players[1], report.players[2]
@@ -277,16 +383,17 @@ footer{margin-block:24px 40px}
             css, chart_css, '</style><!-- ' .. icons.license .. ' --></head><body>',
             '<a class="skip" href="#report">' .. tr("Skip to report") .. '</a>',
             '<header class="top"><span class="tagline">Balatro Co-op</span><nav aria-label="' .. tr("Match report navigation") .. '">',
-            '<a href="#contribution">' .. tr("Score contribution") .. '</a><a href="#trend">' .. tr("Cumulative score by round")
-                .. '</a><a href="#medals">' .. tr("Match medals") .. '</a></nav></header>',
+            '<a href="#player-1">P1</a><a href="#player-2">P2</a><a href="#economy">' .. tr("Balance by round")
+                .. '</a><a href="#radar">' .. tr("Performance radar") .. '</a><a href="#medals">' .. tr("Match medals") .. '</a></nav></header>',
             '<main id="report"><header class="hero"><div><span class="status">' .. icon(report.outcome == "WIN" and "trophy" or "flag-checkered")
                 .. esc(report.title) .. '</span><h1>' .. title .. '</h1><div class="meta">' .. table.concat(meta) .. '</div></div>',
             '<aside class="total"><p class="eyebrow">' .. icon("users") .. esc(tr("Combined score")) .. '</p><strong>'
                 .. esc(C.report_score(report.total)) .. '</strong><p class="subhead">' .. icon("cards") .. ' ' .. tr("Scored hands")
                 .. ' · ' .. esc(a.hands + b.hands) .. '</p></aside></header>',
-            charts,
             '<section id="players"><h2>' .. icon("users") .. tr("Player details") .. '</h2><div class="players">'
-                .. player_card(a) .. player_card(b) .. '</div></section>',
+                .. player_card(a) .. player_card(b) .. '</div><p class="subhead">'
+                .. tr("Record uses the latest synced balance and lineup.") .. '</p></section>',
+            charts,
             '<section id="medals"><h2>' .. icon("medal") .. tr("Match medals") .. '</h2>'
                 .. (#medals > 0 and '<div class="badges">' .. table.concat(medals) .. '</div>'
                     or '<div class="panel subhead">' .. tr("No medals earned yet") .. '</div>') .. '</section>',

@@ -912,16 +912,27 @@ return function(C)
         return x >= rect.x and x < rect.x + rect.w and y >= rect.y and y < rect.y + rect.h
     end
 
-    local function moved(drag, x, y)
+    local function moved(drag, x, y, tolerance)
         local dx, dy = x - drag.x, y - drag.y
-        return dx * dx + dy * dy > 14 * 14
+        local limit = tolerance or 14
+        return dx * dx + dy * dy > limit * limit
+    end
+
+
+    function N.inventory_action_layout(width, height)
+        local w, h, gap = 238, 112, 18
+        local x = width - w - 18
+        local y = (height - 2 * h - gap) / 2
+        return { x = x, y = y, w = w, h = h },
+            { x = x, y = y + h + gap, w = w, h = h }
     end
 
     local function sell_zone(drag, width, height)
         if drag.card.coop_owner ~= C.state.room.player_id or busy() then return end
         local card = S.owned(drag.card.coop_real_id)
         if S.can_sell_owned(card) then
-            return { x = width - 194, y = height * 0.44, w = 172, h = 92 }, card
+            local _, target = N.inventory_action_layout(width, height)
+            return target, card
         end
     end
 
@@ -937,13 +948,11 @@ return function(C)
         local font = G.LANG and G.LANG.font and G.LANG.font.FONT or lg.getFont()
         lg.setFont(font)
         local text = S.ui_text(card.ability.consumeable and "Drop to confirm sale" or "Drop to sell")
-        local size = math.min(24 / font:getHeight(), (rect.w - 14) / math.max(font:getWidth(text), 1))
-        lg.printf(text, rect.x, rect.y + 17, rect.w / size, "center", 0, size, size)
-        lg.printf("$" .. tostring(card.sell_cost), rect.x, rect.y + 49, rect.w / size, "center", 0, size, size)
+        local size = math.min(32 / font:getHeight(), (rect.w - 20) / math.max(font:getWidth(text), 1))
+        lg.printf(text, rect.x, rect.y + 22, rect.w / size, "center", 0, size, size)
+        lg.printf("$" .. tostring(card.sell_cost), rect.x, rect.y + 57, rect.w / size, "center", 0, size, size)
         lg.pop()
     end
-
-    local action_y, action_height = 262, 40
 
     local function select_owned(card)
         if N.selected == card then return end
@@ -952,54 +961,62 @@ return function(C)
         if card then card:highlight(true) end
     end
 
-    function N.draw_inventory_actions(width)
+
+    function N.draw_inventory_actions(width, height)
         local selected = N.selected
         local card = selected and S.owned(selected.coop_real_id)
         if not card or (N.drag and N.drag.moved) then return end
 
         local lg = love.graphics
         local font = G.LANG and G.LANG.font and G.LANG.font.FONT or lg.getFont()
-        local text_scale = 21 / font:getHeight()
-        local y, h, button_w = action_y, action_height, 155
-        local right = width - 16 - button_w
-        local left = right - button_w - 12
+        local primary, secondary = N.inventory_action_layout(width, height)
         local unavailable, cost = busy(), "$" .. tostring(card.sell_cost or 0)
         local confirm = N.confirm_sell == card.sort_id
-        local function action(x, label, kind, color, enabled)
-            lg.setColor(color[1], color[2], color[3], enabled and 1 or 0.45)
-            lg.rectangle("fill", x, y, button_w, h, 8, 8)
-            lg.setColor(1, 1, 1, enabled and 1 or 0.7)
-            lg.printf(label, x + 6, y + 10, (button_w - 12) / text_scale, "center", 0, text_scale, text_scale)
+
+        local function center_text(text, rect, y, size)
+            local scale = math.min(size / font:getHeight(), (rect.w - 24) / math.max(1, font:getWidth(text)))
+            lg.printf(text, rect.x + 12, y, (rect.w - 24) / scale, "center", 0, scale, scale)
+        end
+
+        local function action(rect, label, kind, color, enabled, subtitle)
+            local pressed = N.action_press and N.action_press.action == kind and N.action_press.card_id == card.sort_id
+            local shade = pressed and 0.8 or 1
+            lg.setColor(color[1] * shade, color[2] * shade, color[3] * shade, enabled and 1 or 0.48)
+            lg.rectangle("fill", rect.x, rect.y, rect.w, rect.h, 12, 12)
+            lg.setColor(1, 1, 1, enabled and 0.27 or 0.10)
+            lg.setLineWidth(2)
+            lg.rectangle("line", rect.x, rect.y, rect.w, rect.h, 12, 12)
+            lg.setColor(1, 1, 1, enabled and 1 or 0.76)
+            center_text(S.ui_text(label), rect, rect.y + (subtitle and 23 or 39), 34)
+            if subtitle then center_text(subtitle, rect, rect.y + 65, 26) end
             if enabled then
                 N.hits[#N.hits + 1] = { kind = "inventory_action", action = kind, card_id = card.sort_id,
-                    x = x, y = y, w = button_w, h = h }
+                    x = rect.x, y = rect.y, w = rect.w, h = rect.h }
             end
         end
 
         lg.push("all")
         lg.setFont(font)
-        lg.setColor(0.08, 0.12, 0.14, 0.96)
-        lg.rectangle("fill", 300, y, width - 312, h, 8, 8)
-        lg.setColor(0.9, 0.95, 0.97, 1)
+        lg.setColor(0.07, 0.11, 0.13, 0.96)
+        lg.rectangle("fill", primary.x, primary.y - 38, primary.w, 30, 8, 8)
+        lg.setColor(0.91, 0.96, 0.97, 1)
         local name = card.ability.name or ""
         if localize and card.config and card.config.center then
             local center = card.config.center
             name = localize({ type = "name_text", set = center.set, key = center.key }) or name
         end
-        local _, lines = font:getWrap(S.ui_text("Selected card") .. " · " .. tostring(name), (left - 326) / text_scale)
-        lg.print(lines[1] or "", 315, y + 10, 0, text_scale, text_scale)
+        center_text(name ~= "" and tostring(name) or S.ui_text("Selected card"), primary, primary.y - 35, 24)
         if confirm then
-            action(left, S.ui_text("CONFIRM SALE") .. " " .. cost, "confirm", G.C.RED,
-                not unavailable and S.can_sell_owned(card))
-            action(right, S.ui_text("CANCEL"), "cancel", G.C.GREY, true)
+            action(primary, "CONFIRM SALE", "confirm", G.C.RED, not unavailable and S.can_sell_owned(card), cost)
+            action(secondary, "CANCEL", "cancel", G.C.GREY, true)
         else
             if card.ability.consumeable then
                 local can_use = S.can_use_owned(card)
-                action(left, S.ui_text(can_use and "USE" or "Use unavailable"), "use", G.C.GREEN,
+                action(primary, can_use and "USE" or "Use unavailable", "use", G.C.GREEN,
                     not unavailable and can_use)
             end
             if S.can_sell_owned(card) then
-                action(right, S.ui_text("SELL") .. " " .. cost, "sell", G.C.RED, not unavailable)
+                action(secondary, "SELL", "sell", G.C.RED, not unavailable, cost)
             end
         end
         lg.pop()
@@ -1068,9 +1085,11 @@ return function(C)
             { x = 0, y = height - 650, w = 285, h = 648 },
             "bottomleft"
         )
+        local action_column = N.inventory_action_layout(width, height)
+        local shop_width = action_column.x - 316
         N.draw_box(
             N.shop,
-            { x = 300, y = 302, w = width - 314, h = height - 330 },
+            { x = 300, y = 302, w = shop_width, h = height - 330 },
             "bottom",
             { N.areas.cards, N.areas.voucher, N.areas.pack }
         )
@@ -1078,12 +1097,12 @@ return function(C)
             local inv = N.inventory[side]
             N.draw_box(
                 inv.box,
-                { x = side == "left" and 0 or (width + 30) / 2, y = 25, w = (width - 30) / 2, h = 218 },
+                { x = side == "left" and 0 or (width + 30) / 2, y = 25, w = (width - 30) / 2, h = 252 },
                 side,
                 { inv.jokers, inv.consumables }
             )
         end
-        N.draw_box(N.status, { x = 300, y = height - 23, w = width - 314, h = 21 })
+        N.draw_box(N.status, { x = 300, y = height - 23, w = shop_width, h = 21 })
         if N.drag and N.drag.moved then
             local zone, card = sell_zone(N.drag, width, height)
             if zone then draw_sell_zone(zone, card, contains(zone, mx, my)) end
@@ -1116,17 +1135,17 @@ return function(C)
         end
         local popup = N.hover and N.hover.children.h_popup
         if popup then
-            local top = N.selected and N.hover.coop_owner and (action_y + action_height + 8) or 4
-            local pw = math.min(310, popup.VT.w * 65, (height - top - 30) * popup.VT.w / popup.VT.h)
+            local pw = math.min(310, popup.VT.w * 65, (height - 34) * popup.VT.w / popup.VT.h)
             local ph = popup.VT.h * (pw / popup.VT.w)
+            local right = N.selected and action_column.x - 12 or width - 4
             N.draw_box(popup, {
-                x = math.min(width - pw - 4, mx + 20),
-                y = math.max(top, math.min(height - 30 - ph, my + 20)),
+                x = math.min(right - pw, mx + 20),
+                y = math.max(4, math.min(height - 30 - ph, my + 20)),
                 w = pw,
                 h = ph,
             })
         end
-        N.draw_inventory_actions(width)
+        N.draw_inventory_actions(width, height)
         N.draw_cursor("SHOP", true)
         lg.pop()
     end
@@ -1225,7 +1244,7 @@ return function(C)
         if press and S.visible() and not G.OVERLAY_MENU then
             local px, py = S.pointer(x, y)
             local card = N.selected and N.selected.coop_real_id == press.card_id and S.owned(press.card_id)
-            if not card or moved(press, px, py) then return end
+            if not card or moved(press, px, py, 24) then return end
             for _, hit in ipairs(N.hits or {}) do
                 if hit.kind == "inventory_action" and hit.action == press.action
                     and hit.card_id == press.card_id and contains(hit, px, py)

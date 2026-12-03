@@ -5,8 +5,8 @@
 **Play blinds together across Android and Windows, share a shop, reconnect mid-run, and resume from a shared checkpoint.**
 
 <p>
-  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.3/BalatroCoop-0.4.3-Android.apk"><img src="https://img.shields.io/badge/GitHub-Android_APK-238636?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK"></a>
-  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.3/BalatroCoop-0.4.3-Mod.zip"><img src="https://img.shields.io/badge/GitHub-PC_/_Mod_Update-1f6feb?style=for-the-badge" alt="Download Mod Update"></a>
+  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.4/BalatroCoop-0.4.4-Android.apk"><img src="https://img.shields.io/badge/GitHub-Android_APK-238636?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK"></a>
+  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.4/BalatroCoop-0.4.4-Mod.zip"><img src="https://img.shields.io/badge/GitHub-PC_/_Mod_Update-1f6feb?style=for-the-badge" alt="Download Mod Update"></a>
 </p>
 
 <p>
@@ -64,17 +64,17 @@ On Android, open **Mods → Discover & manage** to browse Thunderstore. Search b
 
 | Goal | File | Links |
 | --- | --- | --- |
-| **Install or upgrade on Android** (no root) | `BalatroCoop-0.4.3-Android.apk` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.3/BalatroCoop-0.4.3-Android.apk) |
-| **Update existing install / join from Windows** | `BalatroCoop-0.4.3-Mod.zip` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.3/BalatroCoop-0.4.3-Mod.zip) |
+| **Install or upgrade on Android** (no root) | `BalatroCoop-0.4.4-Android.apk` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.4/BalatroCoop-0.4.4-Android.apk) |
+| **Update existing install / join from Windows** | `BalatroCoop-0.4.4-Mod.zip` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.4/BalatroCoop-0.4.4-Mod.zip) |
 
 > [!IMPORTANT]
-> - **In-place upgrade**: 0.4.3 uses the official signing certificate and can be installed over older builds with the same signature. Installing over official 0.4.2 was tested in an Android emulator. Keep the old installation and back up saves if it was signed with a different key.
-> - **Version and credits**: Android app info and the in-game watermark both show `0.4.3`. The main menu credits 诺子小姐 for the Android port.
+> - **In-place upgrade**: 0.4.4 uses the official signing certificate and can be installed over older builds with the same signature. The Android installer reports version 0.4.4. Keep the old installation and back up saves if it was signed with a different key.
+> - **Version and credits**: Android app info and the in-game watermark both show `0.4.4`. The main menu credits 诺子小姐 for the Android port.
 > - **Page-size compatibility**: Tested on **4 KB page-size** Android environments; the base package's native libraries failed to load in **16 KB page-size** test environments.
 
-**Version matrix**: `Balatro 1.0.1o-FULL` · `BalatroCoop 0.4.3` · `Steamodded 26.829.0` · `Lovely 0.10.0` (Android) · Protocol **`BCOOP_3`** (must match across both players and any dedicated server).
+**Version matrix**: `Balatro 1.0.1o-FULL` · `BalatroCoop 0.4.4` · `Steamodded 26.829.0` · `Lovely 0.10.0` (Android) · Protocol **`BCOOP_3`** (must match across both players and any dedicated server).
 
-See the [v0.4.3 release notes](https://github.com/SeiShonagon520/balatro-coop-android/releases/tag/v0.4.3) for safer shop controls, the redesigned scoreboard, and offline HTML reports.
+See the [v0.4.4 release notes](https://github.com/SeiShonagon520/balatro-coop-android/releases/tag/v0.4.4) for larger shop controls, player balance and Joker lineups, and readable radar values.
 
 For the older 0.3.0 build, use the [GitHub archive](https://github.com/SeiShonagon520/balatro-coop-android/releases/tag/v0.3.0) or the [older Quark mirror](https://pan.quark.cn/s/6b6262d9fd8d).
 
@@ -82,20 +82,20 @@ For the older 0.3.0 build, use the [GitHub archive](https://github.com/SeiShonag
 
 ### 1. Install on Android or Windows
 
-- **Android (phone only)**: Install `BalatroCoop-0.4.3-Android.apk`. On first launch it extracts bundled mods and exits once (1–2s)—open the app a second time to start playing.
+- **Android (phone only)**: Install `BalatroCoop-0.4.4-Android.apk`. On first launch it extracts bundled mods and exits once (1–2s)—open the app a second time to start playing.
 - **Android (PC USB one-click)**: Enable USB debugging, connect your phone, and drag the APK onto [`scripts/一键安装到手机_ADB.bat`](scripts/一键安装到手机_ADB.bat).
-- **Windows PC**: Close Balatro (requires Lovely + Steamodded) and drag `BalatroCoop-0.4.3-Mod.zip` onto [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) to auto-backup and install.
+- **Windows PC**: Close Balatro (requires Lovely + Steamodded) and drag `BalatroCoop-0.4.4-Mod.zip` onto [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) to auto-backup and install.
 
 ### 2. Start a co-op run
 
 1. **Same Wi-Fi / mobile hotspot (easiest)**: P1 opens **Co-op / LAN → Create room** and shares the displayed `IP:port`. P2 enters or pastes the address and selects **Join room**.
 2. **Remote play (optional dedicated server)**: Launch `scripts/一键启动房间服.bat` (Windows) or `bash scripts/start_server.sh` (Linux/macOS), expose TCP port `47291`, and have **both** players choose **Join room** with the server's `IP:47291`. Upgrade existing dedicated servers to the [v0.4.2 server script](scripts/balatro_coop_server.py) for the Boss reroll and readiness fix.
-3. Pick your decks, ready up, and let P1 select **Start together**. Select an owned card to use it or sell it from the separate action bar. Dragging a Tarot or Planet card into the sell zone asks for confirmation.
+3. Pick your decks, ready up, and let P1 select **Start together**. Select an owned card to use or sell it with the large buttons on the middle-right. Dragging a Tarot or Planet card into the sell zone also asks for confirmation.
 
 ### Play co-op with additional mods
 
-- **Without extra mods**: 0.4.3 keeps `BCOOP_3` and can still use the 0.3.0 dedicated server.
-- **With extra mods**: Both players use 0.4.3 and the same enabled mod and framework versions. Host a LAN room or a dedicated server running v0.4.2 or later. Readiness checks the two profiles. Each third-party gameplay mod still needs co-op testing.
+- **Without extra mods**: 0.4.4 keeps `BCOOP_3` and can still use the 0.3.0 dedicated server.
+- **With extra mods**: Both players use 0.4.4 and the same enabled mod and framework versions. Host a LAN room or a dedicated server running v0.4.2 or later. Readiness checks the two profiles. Each third-party gameplay mod still needs co-op testing.
 - **Saves**: Each mod profile has its own co-op checkpoints. Enable the run's original mod set before resuming.
 
 ### Screenshots
@@ -132,10 +132,10 @@ For the older 0.3.0 build, use the [GitHub archive](https://github.com/SeiShonag
 
 [Open the full sample report](https://seishonagon520.github.io/balatro-coop-android/report-example.html)
 
-[![Sample co-op report showing contribution, bar, line, and radar charts](docs/images/10-report-example.png)](https://seishonagon520.github.io/balatro-coop-android/report-example.html)
+[![Sample co-op report showing player balances, Joker lineups, and performance charts](docs/images/10-report-example.png)](https://seishonagon520.github.io/balatro-coop-android/report-example.html)
 
 
-Open the scoreboard from the pause menu, results screen, or co-op history, then select **Export HTML report**. Doughnut, bar, line, and radar charts show score shares, per-round progress, and both players' performance. The report includes best hands, hand counts, averages, round MVPs, and match medals. The line chart uses locally recorded round settlements. The file opens offline.
+Open the scoreboard from the pause menu, results screen, or co-op history, then select **Export HTML report**. Jump to P1 or P2 to review their recorded balance, Joker lineup, and editions. The report includes a round-by-round balance table and the values behind the radar chart. Older records show where data is unavailable. The file opens offline.
 
 - Android 10 and later save the report to **Downloads → BalatroCoop** by default. Older Android versions can find reports through the game's directory in the system Files app.
 - Windows saves to the `reports` folder in the game save directory and opens the file in the default browser.
@@ -166,7 +166,7 @@ Back up your saves, uninstall the older differently signed build, and install th
 <details>
 <summary><b>3. My partner cannot connect to my room.</b></summary>
 <br>
-Verify that (1) both devices are on the same Wi-Fi without AP isolation (try a phone hotspot), (2) both sides run <code>v0.4.3</code> / <code>BCOOP_3</code>, and (3) TCP port <code>47291</code> is allowed through the firewall when using a dedicated server.
+Verify that (1) both devices are on the same Wi-Fi without AP isolation (try a phone hotspot), (2) both sides run <code>v0.4.4</code> / <code>BCOOP_3</code>, and (3) TCP port <code>47291</code> is allowed through the firewall when using a dedicated server.
 </details>
 
 <details>

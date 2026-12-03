@@ -35,10 +35,16 @@ local css = [=[
 .round-data table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:right;margin-top:8px;table-layout:fixed}
 .round-data th,.round-data td{border-top:1px solid var(--line);padding:4px 8px;overflow-wrap:anywhere}
 .round-data th:first-child,.round-data td:first-child{text-align:left}
-.radar{position:relative;aspect-ratio:1;width:100%;max-width:240px;margin:0 auto}
-.radar-shape{position:absolute;inset:0;clip-path:var(--shape);background:var(--shape-fill)}
-.radar-shape.p1,.radar-shape.p2{background:var(--accent);opacity:.42}
-.radar-axis{position:absolute;left:50%;top:50%;height:1px;width:36%;background:var(--line);transform:rotate(var(--angle));transform-origin:left center}
+.radar{position:relative;width:100%;max-width:240px;margin:0 auto}
+.radar::before{content:"";display:block;padding-top:100%}
+.radar-edge,.radar-dot{position:absolute;left:var(--x);top:var(--y);background:var(--accent)}
+.radar-edge{width:var(--w);height:2px;transform-origin:left center;transform:rotate(var(--angle))}
+.radar-edge.ring{height:1px;background:#4a4a4a}
+.radar-dot{width:6px;height:6px;border-radius:50%;transform:translate(-50%,-50%)}
+.chart-table{border-collapse:collapse;width:100%;margin:12px 0 0;font-variant-numeric:tabular-nums;font-size:.875rem}
+.chart-table th,.chart-table td{border-top:1px solid var(--line);padding:8px;text-align:right}
+.chart-table th:first-child{text-align:left}
+.chart-table td{color:var(--accent,var(--ink))}
 .radar-label{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);white-space:nowrap}
 @media(max-width:900px){.report-charts{grid-template-columns:1fr}}
 @media(max-width:480px){.donut{width:112px}.donut-center{width:88px}.chart-pair{gap:16px}}
@@ -129,48 +135,77 @@ return function(C, report, icon, esc)
             .. table.concat(rows) .. '</tbody></table></details></section>'
     end
 
+
+    local function economy()
+        local header = section("economy", "Balance by round", "trend-up")
+        local rows = {}
+        for _, point in ipairs(report.rounds) do
+            if point.p1_money ~= nil or point.p2_money ~= nil then
+                rows[#rows + 1] = '<tr><td>' .. esc(point.round) .. '</td><td class="p1">'
+                    .. esc(C.report_balance(point.p1_money)) .. '</td><td class="p2">'
+                    .. esc(C.report_balance(point.p2_money)) .. '</td></tr>'
+            end
+        end
+        if #rows == 0 then
+            return header .. '<p class="subhead">' .. tr("Balance not recorded") .. '</p></section>'
+        end
+        return header .. '<table class="chart-table"><thead><tr><th scope="col">' .. tr("Round")
+            .. '</th><th scope="col">P1</th><th scope="col">P2</th></tr></thead><tbody>'
+            .. table.concat(rows) .. '</tbody></table></section>'
+    end
+
     local function radar()
         local axes = {{"Total", "total"}, {"Hands", "hands"}, {"Average", "average"}, {"Best", "best"}, {"Round MVPs", "mvps"}}
         local function xy(index, radius)
             local angle = ((index - 1) * 2 / #axes - 0.5) * math.pi
-            return 50 + math.cos(angle) * radius, 50 + math.sin(angle) * radius
+            return { x = 50 + math.cos(angle) * radius, y = 50 + math.sin(angle) * radius }
         end
-        local function polygon(radius, player)
-            local values = {}
-            for index, axis in ipairs(axes) do
-                local strength = 1
-                if player then
-                    local field = axis[2]
-                    local peak = math.max(a[field] or 0, b[field] or 0)
-                    strength = peak > 0 and (player[field] or 0) / peak or 0
-                end
-                local x, y = xy(index, radius * strength)
-                values[index] = string.format("%.2f%% %.2f%%", x, y)
+        local function edge(from, to, style)
+            local dx, dy = to.x - from.x, to.y - from.y
+            return string.format('<i class="radar-edge %s" style="--x:%.2f%%;--y:%.2f%%;--w:%.2f%%;--angle:%.2fdeg"></i>',
+                style, from.x, from.y, math.sqrt(dx * dx + dy * dy), math.deg(math.atan2(dy, dx)))
+        end
+        local function polygon(layers, points, style)
+            for index, point in ipairs(points) do
+                layers[#layers + 1] = edge(point, points[index % #points + 1], style)
             end
-            return "polygon(" .. table.concat(values, ",") .. ")"
         end
-        local layers = {}
-        for ring = 3, 1, -1 do
-            local radius = 12 * ring
-            layers[#layers + 1] = '<i class="radar-shape" style="--shape:' .. polygon(radius)
-                .. ';--shape-fill:var(--line)"></i><i class="radar-shape" style="--shape:' .. polygon(radius - 0.45)
-                .. ';--shape-fill:var(--panel)"></i>'
-        end
-        for index = 1, #axes do
-            layers[#layers + 1] = string.format('<i class="radar-axis" style="--angle:%.2fdeg"></i>', (index - 1) * 360 / #axes - 90)
-        end
-        for _, player in ipairs(report.players) do
-            layers[#layers + 1] = '<i class="radar-shape p' .. player.id .. '" style="--shape:' .. polygon(36, player) .. '"></i>'
+
+        local layers, values = {}, {}
+        for ring = 1, 3 do
+            local points = {}
+            for index = 1, #axes do points[index] = xy(index, 12 * ring) end
+            polygon(layers, points, "ring")
         end
         for index, axis in ipairs(axes) do
-            local x, y = xy(index, 45)
+            layers[#layers + 1] = edge({ x = 50, y = 50 }, xy(index, 36), "ring")
+            local label = xy(index, 45)
             layers[#layers + 1] = string.format('<span class="radar-label axis-text" style="--x:%.2f%%;--y:%.2f%%">%s</span>',
-                x, y, tr(axis[1]))
+                label.x, label.y, tr(axis[1]))
+            values[#values + 1] = '<tr><th scope="row">' .. tr(axis[1]) .. '</th><td class="p1">'
+                .. esc(fmt(a[axis[2]])) .. '</td><td class="p2">' .. esc(fmt(b[axis[2]])) .. '</td></tr>'
+        end
+        for _, player in ipairs(report.players) do
+            local points = {}
+            for index, axis in ipairs(axes) do
+                local field = axis[2]
+                local peak = math.max(a[field] or 0, b[field] or 0)
+                points[index] = xy(index, peak > 0 and 36 * ((player[field] or 0) / peak) or 0)
+            end
+            local style = "p" .. player.id
+            polygon(layers, points, style)
+            for _, point in ipairs(points) do
+                layers[#layers + 1] = string.format('<i class="radar-dot %s" style="--x:%.2f%%;--y:%.2f%%"></i>',
+                    style, point.x, point.y)
+            end
         end
         return section("radar", "Performance radar", "target") .. '<figure class="radar" aria-hidden="true">'
-            .. table.concat(layers) .. '</figure>' .. legend .. '<p class="chart-note">' .. tr("Radar scale") .. '</p></section>'
+            .. table.concat(layers) .. '</figure>' .. legend .. '<p class="chart-note">' .. tr("Radar scale") .. '</p>'
+            .. '<table class="chart-table"><thead><tr><th scope="col">' .. tr("Round figures") .. '</th>'
+            .. '<th scope="col">P1</th><th scope="col">P2</th></tr></thead><tbody>'
+            .. table.concat(values) .. '</tbody></table></section>'
     end
 
     return '<div class="report-charts">' .. contribution .. comparison .. '</div><div class="report-charts">'
-        .. trend() .. radar() .. '</div>', css
+        .. trend() .. radar() .. '</div>' .. economy(), css
 end

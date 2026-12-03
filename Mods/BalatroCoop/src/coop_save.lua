@@ -539,6 +539,7 @@ return function(C)
             run_id = run_id, outcome = outcome, player_id = room.player_id, seed = room.lobby_launch.seed,
             stake = G.GAME.stake, ante = G.GAME.round_resets.ante, stats = C.state.stats,
             report_rounds = C.state.report_rounds,
+            details = C.report_player_snapshot and C.report_player_snapshot(),
             saved_at = os.date("%Y-%m-%d %H:%M"),
         })
         history.generation = history.generation + 1
