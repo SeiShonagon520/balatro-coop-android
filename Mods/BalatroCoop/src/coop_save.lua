@@ -271,6 +271,14 @@ return function(C)
         return write_table(checkpoint_path("shared"), saved)
     end
 
+    function C.cloud_checkpoint_position()
+        local room = C.state.room
+        if not room.cloud_checkpoint or not room.lobby_launch then return end
+        local saved = find_checkpoint(room.lobby_launch.run_id, room.cloud_checkpoint, room.player_id)
+        if not saved then return end
+        return saved.ante, saved.checkpoint_phase
+    end
+
     function C.can_resume_room(p)
         local id = C.state.room.player_id
         if p[2] == "LEGACY" then

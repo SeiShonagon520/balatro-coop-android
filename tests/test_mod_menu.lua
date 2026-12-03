@@ -54,3 +54,128 @@ assert(title.nodes[1].native and title.nodes[2].button == "coop_mod_open")
 G.FUNCS.coop_mod_close()
 assert(G.stock_returned)
 print("PASS: manager and the stock Mods menu share enable state and navigation")
+
+local cartomancer_version = { version_number = "4.17.9", description = "Quality of life features and optimizations", file_size = 4096 }
+local cartomancer = { full_name = "stupxd-Cartomancer", owner = "stupxd", name = "Cartomancer", versions = {
+    { version_number = "4.18.0", file_size = 4096 }, cartomancer_version,
+} }
+local new_mod = { full_name = "Author-NewMod", owner = "Author", name = "NewMod", versions = {
+    { version_number = "1.0.0", description = "A new mod from the catalog.", file_size = 4096 },
+} }
+local blocked_mod = { full_name = "0_ERROR_team-0_ERROR", owner = "0_ERROR_team", name = "0_ERROR", versions = {
+    { version_number = "1.0.0", file_size = 4096, dependencies = { "Steamodded-Steamodded-26.1002.0" } },
+} }
+M.catalog = { blocked_mod, new_mod, cartomancer }
+C.state = { room = {}, ui = {}, market = {} }
+C.hooks = {}
+C.protocol = { register = function() end }
+assert(not love.textinput, "Stock Android entry point does not register textinput")
+dofile("Mods/BalatroCoop/src/lobby.lua")(C)
+C.install_lobby()
+assert(type(love.textinput) == "function")
+G.STAGES = { MAIN_MENU = 1 }
+G.STAGE = G.STAGES.MAIN_MENU
+G.UIT = { R = "row", T = "text", C = "column" }
+G.C.UI = { TEXT_LIGHT = {} }
+G.TILESIZE = 20
+G.LANG = { font = {
+    FONT = { getWrap = function(_, text, width)
+        assert(width > 200, "the wrapping width must be converted from tiles to font units")
+        return #text, { text }
+    end },
+    FONTSCALE = 1, squish = 1,
+} }
+local screen
+function create_UIBox_generic_options(args) return args end
+function create_text_input(args) return args end
+G.FUNCS.overlay_menu = function(args) G.OVERLAY_MENU = args; screen = args.definition.contents end
+local editing
+love.keyboard = { setTextInput = function(active) editing = active end }
+
+local function text_on_screen(text)
+    for _, item in ipairs(screen) do
+        for _, node in ipairs(item.nodes or {}) do
+            if node.config and node.config.text == text then return true end
+        end
+    end
+    return false
+end
+
+local function details_button(pkg)
+    for _, item in ipairs(screen) do
+        for _, node in ipairs(item.nodes or {}) do
+            if node.button == "coop_mod_details" and node.ref_table.value == pkg then return node end
+        end
+    end
+end
+
+G.FUNCS.coop_mod_open()
+assert(text_on_screen("提供操作便利功能和性能优化。"), "Chinese discovery needs a readable synopsis")
+assert(text_on_screen("暂无中文简介"), "packages added later must still appear")
+local first
+for _, item in ipairs(screen) do
+    for _, node in ipairs(item.nodes or {}) do
+        if not first and node.button == "coop_mod_details" then first = node.ref_table.value end
+    end
+end
+assert(first == cartomancer, "Android-verified packages should lead the catalogue")
+G.FUNCS.coop_mod_details({ config = { ref_table = assert(details_button(blocked_mod)).ref_table } })
+assert(text_on_screen("需要 Steamodded 26.1002.0（当前 26.829.0）"))
+for _, item in ipairs(screen) do
+    for _, node in ipairs(item.nodes or {}) do assert(node.button ~= "coop_mod_install") end
+end
+M.show()
+G.FUNCS.coop_mod_focus_search()
+assert(editing)
+love.textinput("0_ERROR")
+love.keypressed("return")
+assert(not editing and details_button(blocked_mod) and not details_button(cartomancer))
+G.FUNCS.coop_mod_clear()
+G.FUNCS.coop_mod_focus_search()
+assert(editing)
+love.textinput("性能优选")
+love.keypressed("backspace")
+assert(M.query == "性能优")
+love.textinput("化")
+love.keypressed("return")
+assert(not editing and M.query == "性能优化" and details_button(cartomancer))
+assert(not M.insert_search_text("不应写入"))
+
+love.system.getClipboardText = function() return "  性能优化  " end
+G.FUNCS.coop_mod_paste()
+assert(M.query == "性能优化")
+assert(not details_button(new_mod))
+local result = assert(details_button(cartomancer))
+assert(result.label[1] == cartomancer.full_name, "the official package name should remain visible")
+G.FUNCS.coop_mod_details({ config = { ref_table = result.ref_table } })
+assert(text_on_screen("提供操作便利功能和性能优化。"))
+assert(text_on_screen("作者 stupxd · 4.17.9"))
+
+local did_install = false
+M.install = function(pkg, version, done)
+    assert(pkg == cartomancer and version == cartomancer_version)
+    did_install = true
+    done()
+end
+G.FUNCS.coop_mod_install()
+assert(did_install, "a translated search result should install the original package and version")
+
+love.system.getClipboardText = function() return ("汉"):rep(45) end
+G.FUNCS.coop_mod_paste()
+assert(M.query == ("汉"):rep(44), "pasting a long search must preserve whole Chinese characters")
+G.FUNCS.coop_mod_clear()
+G.FUNCS.coop_mod_details({ config = { ref_table = assert(details_button(new_mod)).ref_table } })
+assert(text_on_screen("暂无中文简介") and text_on_screen("A new mod from the catalog."))
+
+C.is_zh = function() return false end
+M.query = "CARTOMANCER"
+G.FUNCS.coop_mod_search()
+assert(not details_button(new_mod) and not text_on_screen("提供操作便利功能和性能优化。"))
+G.FUNCS.coop_mod_details({ config = { ref_table = assert(details_button(cartomancer)).ref_table } })
+assert(text_on_screen(cartomancer_version.description))
+print("PASS: discovery supports Chinese search and English fallback without changing package identity")
+G.SETTINGS = { language = "zh_CN" }
+dofile("Mods/BalatroCoop/src/i18n.lua")(C)
+C.cloud_checkpoint_position = function() return 7, "BLIND:7:Boss" end
+G.FUNCS.coop_recover()
+assert(text_on_screen("恢复到第 7 底注 · Boss 盲注选关"))

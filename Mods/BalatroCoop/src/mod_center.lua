@@ -200,7 +200,7 @@ return function(C)
                 actual = meta and meta.version
             end
             if not ver or not actual or not at_least(actual, ver) then
-                return "Requires " .. dep
+                return "Requires " .. dep, actual
             end
         end
     end
@@ -271,15 +271,21 @@ return function(C)
         end
     end
 
-    function M.install(pkg, version, done)
-        if paths.pending() then done("Restart before making another change"); return end
-        local need = dependencies(version.dependencies)
-        if need then done(need); return end
+    function M.install_blocker(pkg, version)
+        local need, available = dependencies(version.dependencies)
+        if need then return need, available end
         if not valid_key(pkg.full_name) or type(pkg.owner) ~= "string" or not pkg.owner:match("^[%w_]+$")
             or type(pkg.name) ~= "string" or not pkg.name:match("^[%w_]+$")
             or type(version.version_number) ~= "string" or not version.version_number:match("^%d+%.%d+%.%d+$")
-            or type(version.file_size) ~= "number" or version.file_size > max_zip
-        then done("Unsupported package"); return end
+            or type(version.file_size) ~= "number"
+        then return "Unsupported package" end
+        if version.file_size > max_zip then return "Package exceeds the 24 MiB download limit" end
+    end
+
+    function M.install(pkg, version, done)
+        if paths.pending() then done("Restart before making another change"); return end
+        local blocker = M.install_blocker(pkg, version)
+        if blocker then done(blocker); return end
         local url = "https://thunderstore.io/package/download/" .. pkg.owner .. "/" .. pkg.name .. "/" .. version.version_number .. "/"
         http(url, max_zip, function(body, err)
             if not body then done(err); return end

@@ -395,6 +395,39 @@ class DedicatedRoomTests(unittest.IsolatedAsyncioTestCase):
         await self.read(p1[0], "ACTION_COMMIT|BLIND|2|Boss|bl_wheel|SELECT")
         await self.read(p2[0], "ACTION_COMMIT|BLIND|2|Boss|bl_wheel|SELECT")
 
+    async def test_late_boss_focus_cannot_change_a_commit(self):
+        p1, p2, _ = await self.start_run()
+        await self.send(p1[1], "BLIND_FOCUS|2|Boss|bl_hook")
+        await self.read(p2[0], "BLIND_FOCUS|2|Boss|bl_hook")
+        await self.send(p1[1], "READY|BLIND|2|Boss|bl_hook|SELECT")
+        await self.send(p2[1], "READY|BLIND|2|Boss|bl_hook|SELECT")
+        await self.read(p1[0], "ACTION_COMMIT|BLIND|2|Boss|bl_hook|SELECT")
+        await self.send(p1[1], "READY|BLIND|2|Boss|bl_hook|NONE")
+        await self.send(p1[1], "BLIND_FOCUS|2|Boss|bl_wheel")
+        await self.send(p1[1], "COOP_PING")
+        while True:
+            line = (await asyncio.wait_for(p1[0].readline(), 2)).decode().rstrip()
+            self.assertTrue(line)
+            if line.startswith("COOP_PONG"):
+                break
+            self.assertNotIn("bl_wheel", line)
+        self.assertEqual(self.room.focus, "2|Boss|bl_hook")
+        self.assertEqual(self.room.blindcommit, "SELECT")
+
+    async def test_early_ready_only_applies_to_the_selected_boss_key(self):
+        p1, p2, _ = await self.start_run()
+        await self.send(p1[1], "BLIND_FOCUS|3|Small|bl_small")
+        await self.read(p2[0], "BLIND_FOCUS|3|Small|bl_small")
+        await self.send(p1[1], "READY|BLIND|3|Boss|bl_hook|SELECT")
+        await self.send(p2[1], "READY|BLIND|3|Boss|bl_wheel|SELECT")
+        await self.send(p2[1], "COOP_PING")
+        await self.read(p2[0], "COOP_PONG")
+        await self.send(p1[1], "BLIND_FOCUS|3|Boss|bl_wheel")
+        await self.read(p2[0], "READY_STATE|BLIND|3|Boss|bl_wheel|NONE|SELECT")
+        self.assertIsNone(self.room.blindcommit)
+        await self.send(p1[1], "READY|BLIND|3|Boss|bl_wheel|SELECT")
+        await self.read(p2[0], "ACTION_COMMIT|BLIND|3|Boss|bl_wheel|SELECT")
+
     async def test_client_boss_reroll_broadcasts_and_updates_focus(self):
         p1, p2, _ = await self.start_run()
         await self.send(p1[1], "BLIND_FOCUS|2|Boss|bl_hook")

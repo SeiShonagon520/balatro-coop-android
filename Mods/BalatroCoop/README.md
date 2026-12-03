@@ -27,7 +27,7 @@ Networking uses the LuaSocket bundled with Balatro's LÖVE runtime. Open **CO-OP
 
 Invalid IP, timeout, unreachable Host, full room, version mismatch and network/dependency errors have separate messages. A timeout can mean a wrong IP, blocked firewall or disconnected Host; the mod cannot reliably distinguish those causes from a TCP timeout alone.
 
-Join a dedicated room by entering its `IPv4:port` on both devices. The dedicated server defaults to TCP 47291. LAN rooms default to TCP 22122. See the [dedicated-server guide](https://github.com/SeiShonagon520/balatro-coop-android/blob/main/README_EN.md#run-a-dedicated-server-manually).
+Join a dedicated room by entering its `IPv4:port` on both devices. The dedicated server defaults to TCP 47291. LAN rooms default to TCP 22122. Upgrade existing dedicated servers to the v0.4.2 server script for the Boss reroll and readiness fix. See the [dedicated-server guide](https://github.com/SeiShonagon520/balatro-coop-android/blob/main/README_EN.md#run-a-dedicated-server-manually).
 
 For an existing TCP tunnel, forward its external port to the host game at `127.0.0.1:22122`. Players joining through the tunnel enter its public IPv4 address and external port.
 
@@ -39,7 +39,7 @@ When Windows asks, allow **Balatro** on the **Private** network you trust. Both 
 
 - After a brief disconnect, the client can reconnect to the running room.
 - After leaving the room or restarting the game, both players can resume from a checkpoint saved on both devices. Compatible v5 saves require confirmation.
-- With extra mods enabled, both players should use 0.4.1 with matching mod configurations. Host a LAN room or use an updated dedicated server. Keep the same configuration when resuming a saved run.
+- With extra mods enabled, both players should use 0.4.2 with matching mod configurations. Host a LAN room or use the v0.4.2 dedicated server. Keep the same configuration when resuming a saved run.
 
 ## Compatibility
 

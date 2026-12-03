@@ -558,9 +558,14 @@ return function(C)
             end
             G.FUNCS.text_input_key = C.hooks.ip_input_wrapper
         end
-        if love and love.textinput ~= C.hooks.textinput_wrapper then
+        if love and (not C.hooks.textinput_wrapper or love.textinput ~= C.hooks.textinput_wrapper) then
             local original_ti = love.textinput
             C.hooks.textinput_wrapper = function(text)
+                if C.mod_center and C.mod_center.insert_search_text
+                    and C.mod_center.insert_search_text(text)
+                then
+                    return
+                end
                 local hook = G.CONTROLLER and G.CONTROLLER.text_input_hook
                 local config = hook and hook.config and hook.config.ref_table
                 if config and (config.coop_ipv4 or config.coop_seed) and type(text) == "string" then
@@ -827,8 +832,15 @@ return function(C)
             C.show_lobby()
         end
         G.FUNCS.coop_recover = function()
+            local ante, phase = C.cloud_checkpoint_position()
+            local kind = phase and phase:match("^BLIND:%d+:(%a+)$")
+            local phase_labels = { Small = "Small Blind selection", Big = "Big Blind selection", Boss = "Boss Blind selection" }
+            local stage = phase == "EVAL" and "Round settlement" or phase_labels[kind]
+            local position = ante and stage and string.format(tr("Restore to Ante %d · %s"), ante, tr(stage))
+                or tr("Restore to the last shared checkpoint")
             G.FUNCS.overlay_menu({ definition = create_UIBox_generic_options({
                 back_func = "coop_lobby", contents = {
+                    row_text(position, 0.36),
                     row_text("Progress since the shared checkpoint will be lost.", 0.3),
                     UIBox_button({
                         label = { tr("Confirm recovery") }, button = "coop_confirm_recovery",

@@ -418,11 +418,19 @@ return function(C)
         if k == "BLIND_FOCUS" and id == 1 and #p == 4 then
             local context = p[2] .. "|" .. p[3]
             local next_focus = table.concat(p, "|", 2)
+            if context == self.context and self.blindcommit and next_focus ~= self.focus then
+                self:phase_snapshot()
+                return
+            end
             if context ~= self.context then
                 self.context = context
                 self.pending_blind_ready = self.pending_blind_ready or {}
-                self.blindready = self.pending_blind_ready[context] or {}
+                local early = self.pending_blind_ready[context] or {}
                 self.pending_blind_ready[context] = nil
+                self.blindready = {}
+                for player, vote in pairs(early) do
+                    if vote.focus == next_focus then self.blindready[player] = vote.choice end
+                end
                 self.blindcommit = nil
                 if
                     self:both_connected()
@@ -432,7 +440,7 @@ return function(C)
                 then
                     self.blindcommit = self.blindready[1]
                 end
-            elseif next_focus ~= self.focus and not self.blindcommit then
+            elseif next_focus ~= self.focus then
                 self.blindready = {}
             end
             self.focus = next_focus
@@ -473,7 +481,7 @@ return function(C)
                 -- Cache early ready click so it is not dropped before host BLIND_FOCUS arrives
                 self.pending_blind_ready = self.pending_blind_ready or {}
                 self.pending_blind_ready[req_ctx] = self.pending_blind_ready[req_ctx] or {}
-                self.pending_blind_ready[req_ctx][id] = choice
+                self.pending_blind_ready[req_ctx][id] = { focus = req_focus, choice = choice }
                 if self.focus then
                     self:phase_snapshot()
                 end

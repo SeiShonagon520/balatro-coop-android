@@ -5,8 +5,8 @@
 **手机与电脑一起打盲注、逛共享商店，安卓还可在游戏内搜索与安装模组。**
 
 <p>
-  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.1/BalatroCoop-0.4.1-Android.apk"><img src="https://img.shields.io/badge/GitHub-Android_APK-238636?style=for-the-badge&logo=android&logoColor=white" alt="下载 Android APK"></a>
-  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.1/BalatroCoop-0.4.1-Mod.zip"><img src="https://img.shields.io/badge/GitHub-PC_/_Mod_更新包-1f6feb?style=for-the-badge" alt="下载 Mod 更新包"></a>
+  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.2/BalatroCoop-0.4.2-Android.apk"><img src="https://img.shields.io/badge/GitHub-Android_APK-238636?style=for-the-badge&logo=android&logoColor=white" alt="下载 Android APK"></a>
+  <a href="https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.2/BalatroCoop-0.4.2-Mod.zip"><img src="https://img.shields.io/badge/GitHub-PC_/_Mod_更新包-1f6feb?style=for-the-badge" alt="下载 Mod 更新包"></a>
 </p>
 
 <p>
@@ -48,7 +48,7 @@
 
 ## 游戏内模组管理
 
-安卓主菜单点 **「模组 → 发现与管理」**，就能浏览 Thunderstore。搜索名称或作者，选定版本并点「安装此版本」。确认安装成功后重启游戏。
+安卓主菜单点 **「模组 → 发现与管理」**，就能浏览 Thunderstore。游戏语言设为中文时，目录会显示已有的中文简介，并支持直接输入中文关键词。也可以用原模组名或作者搜索。选定版本后点「安装此版本」，安装完成后重启游戏。
 
 <table>
 <tr>
@@ -57,24 +57,24 @@
 </tr>
 </table>
 
-- **安装与恢复**：支持带 Steamodded JSON 清单和 Lua 入口的包。缺少依赖时会提示名称。删除后可以恢复为禁用，原生列表和下载管理页共用启用状态。
-- **兼容标记**：Cartomancer 4.17.9 已在安卓模拟器验证下载、加载和管理。其他包按各自的验证状态显示。能加载的第三方 Mod 仍需单独验证双人对局。
+- **安装与恢复**：支持带 Steamodded JSON 清单和 Lua 入口的包。详情会在安装前显示缺失的依赖、所需版本或下载大小限制。删除后可以恢复为禁用，原生列表和下载管理页共用启用状态。
+- **兼容标记**：Cartomancer 4.17.9 已在安卓模拟器验证下载、加载和管理。安卓已验证的版本会优先展示。第三方 Mod 的牌面和设置文字由各自的语言文件提供，双人兼容性也需逐个验证。
 
 ## 快速下载
 
 | 使用场景 | 推荐文件 | 下载地址 |
 | --- | --- | --- |
-| **安卓安装或覆盖更新**（免 Root） | `BalatroCoop-0.4.1-Android.apk` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.1/BalatroCoop-0.4.1-Android.apk) |
-| **更新旧版 / Windows PC 跨端联机** | `BalatroCoop-0.4.1-Mod.zip` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.1/BalatroCoop-0.4.1-Mod.zip) |
+| **安卓安装或覆盖更新**（免 Root） | `BalatroCoop-0.4.2-Android.apk` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.2/BalatroCoop-0.4.2-Android.apk) |
+| **更新旧版 / Windows PC 跨端联机** | `BalatroCoop-0.4.2-Mod.zip` | [GitHub](https://github.com/SeiShonagon520/balatro-coop-android/releases/download/v0.4.2/BalatroCoop-0.4.2-Mod.zip) |
 
 > [!IMPORTANT]
-> - **覆盖更新**：0.4.1 沿用正式 0.3.0 和 0.4.0 的签名，可直接覆盖安装。签名不同的旧包请先保留旧安装并备份存档。
-> - **系统版本**：安卓应用信息与游戏主菜单均显示 `0.4.1`，主菜单同时标注安卓移植署名「诺子小姐」。
+> - **覆盖更新**：0.4.2 沿用正式发行版签名，可覆盖安装同签名的旧版。已在安卓模拟器验证从正式 0.4.1 覆盖安装。签名不同的旧包请先保留旧安装并备份存档。
+> - **系统版本**：安卓应用信息与游戏主菜单均显示 `0.4.2`，主菜单同时标注安卓移植署名「诺子小姐」。
 > - **系统页大小兼容**：整合 APK 已在 **4 KB 页大小**安卓环境验证；底包原生库在 **16 KB 页大小**测试环境启动失败。
 
-**版本基线**：`Balatro 1.0.1o-FULL` · `BalatroCoop 0.4.1` · `Steamodded 26.829.0` · `Lovely 0.10.0`（安卓）· 联机协议 **`BCOOP_3`**（双方与房间服需保持一致）。
+**版本基线**：`Balatro 1.0.1o-FULL` · `BalatroCoop 0.4.2` · `Steamodded 26.829.0` · `Lovely 0.10.0`（安卓）· 联机协议 **`BCOOP_3`**（双方与房间服需保持一致）。
 
-[查看 v0.4.1 更新说明](https://github.com/SeiShonagon520/balatro-coop-android/releases/tag/v0.4.1)，了解 Boss 盲注重置同步修复与共享成就。
+[查看 v0.4.2 更新说明](https://github.com/SeiShonagon520/balatro-coop-android/releases/tag/v0.4.2)，了解 Boss 盲注准备同步修复、中文 Mod 目录和新版安装脚本。
 
 旧版 0.3.0 仍可从 [GitHub 历史发行页](https://github.com/SeiShonagon520/balatro-coop-android/releases/tag/v0.3.0) 或 [夸克旧版镜像](https://pan.quark.cn/s/6b6262d9fd8d) 下载。
 
@@ -84,7 +84,7 @@
 
 #### 方法 A：直接在手机上安装（最简单，无需电脑）
 
-1. 从上方 GitHub 链接下载 `BalatroCoop-0.4.1-Android.apk` 并安装。
+1. 从上方 GitHub 链接下载 `BalatroCoop-0.4.2-Android.apk` 并安装。
 2. **首次打开游戏**：程序会自动解压内置 Mod 并自动关闭一次（约 1~2 秒，属正常现象）。
 3. **再次打开游戏**：主菜单即可看到「**双人联机**」和「**模组**」按钮。
 
@@ -97,7 +97,7 @@
 
 - **一键脚本安装（推荐）**：
   1. 先完全关闭《Balatro》，确认 PC 端已安装 Lovely 注入器和 Steamodded。
-  2. 把 `BalatroCoop-0.4.1-Mod.zip` 拖放到 [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) 上。
+  2. 把 `BalatroCoop-0.4.2-Mod.zip` 拖放到 [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) 上。
   3. 脚本会自动将旧版 Mod 和 1 号存档槽备份至 `%APPDATA%\Balatro\BalatroCoop_Backup_时间戳\`，然后写入新版。
 - **手动安装**：将压缩包内的 `BalatroCoop` 文件夹解压覆盖至 `%APPDATA%\Balatro\Mods\BalatroCoop`。
 
@@ -116,12 +116,13 @@
 
 - **Windows 一键开服**：双击 [`scripts/一键启动房间服.bat`](scripts/一键启动房间服.bat)，直接回车使用默认端口 `47291`（需 Python 3.10+）。窗口会列出本机 IP，首次弹出防火墙提示请点「允许」。
 - **Linux / macOS 一键开服**：运行 `bash scripts/start_server.sh`，并在防火墙 / 安全组放行 TCP `47291` 端口。
+- 升级现有独立房间服时，使用 [v0.4.2 房间服脚本](scripts/balatro_coop_server.py)，以应用 Boss 重置与准备同步修复。
 - 开服后，**P1 和 P2 双方都选「加入房间」**，填入同一服务器 `IP:47291` 即可配对。
 
 ### 装了额外 Mod 怎么联机
 
-- **无额外 Mod**：0.4.1 保留 `BCOOP_3`，可继续使用 0.3.0 独立房间服。
-- **启用额外 Mod**：双方使用 0.4.1，启用相同的 Mod 与框架版本，并通过局域网房间或新版独立房间服联机。准备前核对双方配置，第三方玩法兼容仍需实测。
+- **无额外 Mod**：0.4.2 保留 `BCOOP_3`，可继续使用 0.3.0 独立房间服。
+- **启用额外 Mod**：双方使用 0.4.2，启用相同的 Mod 与框架版本，并通过局域网房间或 v0.4.2 独立房间服联机。准备前核对双方配置，第三方玩法兼容仍需实测。
 - **存档**：不同模组配置使用各自的联机检查点。续玩前启用原对局的那套 Mod。
 
 ### 界面预览
@@ -149,8 +150,8 @@
 
 | 脚本文件 | 适用系统 | 功能说明 |
 | --- | --- | --- |
-| [`scripts/一键安装到手机_ADB.bat`](scripts/一键安装到手机_ADB.bat) | Windows | USB 一键安装 APK 到手机并触发首次 Mod 解压（支持拖放 APK） |
-| [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) | Windows | 自动备份旧 Mod 和 1 号存档槽，一键安装 / 更新 PC 端 `BalatroCoop`（支持拖放 ZIP） |
+| [`scripts/一键安装到手机_ADB.bat`](scripts/一键安装到手机_ADB.bat) | Windows | USB 安装 APK 并触发首次 Mod 解压。双击时自动选最新版本，也可拖放指定 APK。 |
+| [`scripts/一键安装PC端Mod.bat`](scripts/一键安装PC端Mod.bat) | Windows | 备份旧 Mod 和 1 号存档槽并安装 Mod。双击时自动选最新版本，也可拖放指定 ZIP。 |
 | [`scripts/一键启动房间服.bat`](scripts/一键启动房间服.bat) | Windows | 自动检测 Python 3.10+、显示本机局域网 IP 并启动独立房间服 |
 | [`scripts/start_server.sh`](scripts/start_server.sh) | Linux / macOS | 云服务器 / Linux / macOS 一键启动独立房间服 |
 
@@ -161,7 +162,7 @@
 | **短暂掉线** | 游戏与房间仍在运行时，客户端会自动尝试接回原对局。 |
 | **退房或重启后继续** | 双方回到大厅，P1 点「读取双方联机存档」，准备后点「共同继续」回到双端共同检查点。旧版联机档需两台设备保留同一局的 `save.jkr` 和 `balatro_coop_save.lua`。 |
 | **从单人档开联机** | P1 点「用单人存档开联机」，双方各得一份进度副本（支持同版普通档的选盲注、商店、手牌选择阶段），原单人档不受影响。 |
-| **私服卡死 / 异常回退** | 在「联机房间」选「从共同检查点恢复」。服务器仅在双端确认写盘后记录检查点，牌组、道具与金钱均保留在各自设备。 |
+| **私服卡死 / 异常回退** | 在「联机房间」选「从共同检查点恢复」。确认前可查看记录的底注与阶段。服务器在双端确认写盘后记录检查点，牌组、道具与金钱均保留在各自设备。 |
 
 ## 常见问题
 
@@ -182,7 +183,7 @@
 <br>
 请依次排查：
 1. 双方是否在同一个 Wi-Fi 或同一台手机的热点下（部分校园网 / 公共 Wi-Fi 会开启「AP 隔离」拦截局域网互通，建议改用手机热点）；
-2. 双方版本是否完全一致（均为 <code>v0.4.1</code> / 协议 <code>BCOOP_3</code>）；
+2. 双方版本是否完全一致（均为 <code>v0.4.2</code> / 协议 <code>BCOOP_3</code>）；
 3. 若使用电脑或云服务器开服，确认防火墙 / 安全组已放行 TCP <code>47291</code> 端口。
 </details>
 

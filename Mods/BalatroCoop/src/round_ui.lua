@@ -612,6 +612,18 @@ return function(C)
         return true
     end
 
+    function C.show_boss_changed()
+        if not attention_text then return end
+        attention_text({
+            text = C.tr("Boss changed. Both players need to ready up again."),
+            scale = 0.66,
+            hold = 2.6,
+            major = G.ROOM_ATTACH,
+            align = "tm",
+            offset = { x = 0, y = 1.6 },
+        })
+    end
+
     function C.draw_button_ready_marker(element, phase, choice)
         if not G or not G.STATES or not C.state.room.player_id then
             return

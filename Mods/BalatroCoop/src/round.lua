@@ -52,6 +52,13 @@ return function(C)
         end
     end
 
+    local function boss_already_confirmed(ante)
+        local game = C.state.game
+        local action = game.pending_action
+        return game.committed_blind_context == tostring(ante) .. "|Boss"
+            or (action and action.phase == "BLIND" and action.kind == "Boss" and action.ante == tostring(ante))
+    end
+
     function C.update_run_sync()
         if
             not G
@@ -72,17 +79,19 @@ return function(C)
         if C.state.room.player_id == 1 then
             local reroll = C.state.game.pending_remote_boss_reroll
             if reroll then
-                if not reroll.ante or reroll.ante == resets.ante then
-                    if resets.blind_choices.Boss ~= reroll.boss then
+                if boss_already_confirmed(resets.ante) or (reroll.ante and reroll.ante < resets.ante) then
+                    C.state.game.pending_remote_boss_reroll = nil
+                elseif not reroll.ante or reroll.ante == resets.ante then
+                    local previous = resets.blind_choices.Boss
+                    if previous ~= reroll.boss then
                         resets.blind_choices.Boss = reroll.boss
                         if not C.refresh_blind_select_ui() then
+                            resets.blind_choices.Boss = previous
                             return
                         end
                     end
                     C.state.game.pending_remote_boss_reroll = nil
                     C.log.debug("[BalatroCoop] Remote boss reroll applied: " .. tostring(reroll.boss))
-                elseif reroll.ante < resets.ante then
-                    C.state.game.pending_remote_boss_reroll = nil
                 end
             end
 
@@ -120,7 +129,7 @@ return function(C)
             end
         elseif C.state.game.pending_local_boss_reroll then
             local pending_reroll = C.state.game.pending_local_boss_reroll
-            if pending_reroll.ante ~= resets.ante then
+            if pending_reroll.ante ~= resets.ante or boss_already_confirmed(resets.ante) then
                 C.state.game.pending_local_boss_reroll = nil
             elseif resets.blind_choices.Boss and resets.blind_choices.Boss ~= pending_reroll.prev_boss then
                 local boss_payload = tostring(resets.ante) .. "|" .. tostring(resets.blind_choices.Boss)
@@ -489,13 +498,20 @@ return function(C)
                 and G.GAME.round_resets
                 and tostring(G.GAME.round_resets.ante) == focus.ante
             then
-                local resets = G.GAME.round_resets
-                local changed = G.GAME.blind_on_deck ~= focus.kind
-                    or resets.blind_choices[focus.kind] ~= focus.key
-                G.GAME.blind_on_deck = focus.kind
-                resets.blind_choices[focus.kind] = focus.key
-                if changed and not C.refresh_blind_select_ui() then
-                    return
+                local action = C.state.game.pending_action
+                local committed = C.state.game.committed_blind_context == focus.ante .. "|" .. focus.kind
+                if not committed then
+                    local resets = G.GAME.round_resets
+                    local old_kind, old_key = G.GAME.blind_on_deck, resets.blind_choices[focus.kind]
+                    local key = action and action.phase == "BLIND" and action.ante == focus.ante
+                        and action.kind == focus.kind and action.key or focus.key
+                    if old_kind ~= focus.kind or old_key ~= key then
+                        G.GAME.blind_on_deck, resets.blind_choices[focus.kind] = focus.kind, key
+                        if not C.refresh_blind_select_ui() then
+                            G.GAME.blind_on_deck, resets.blind_choices[focus.kind] = old_kind, old_key
+                            return
+                        end
+                    end
                 end
                 C.state.game.pending_blind_focus = nil
             end
@@ -508,9 +524,16 @@ return function(C)
                     C.state.game.blind_ready_context = ready_context
                     C.state.game.blind_ready = { [1] = "NONE", [2] = "NONE" }
                     local prefix = ante .. "|" .. kind .. "|"
+                    local changed_key = prev_context and prev_context:sub(1, #prefix) == prefix
+                    local confirmed_boss = kind == "Boss" and boss_already_confirmed(ante)
+                    if changed_key and not confirmed_boss and kind == "Boss"
+                        and C.state.room.tcp and C.show_boss_changed
+                    then
+                        C.show_boss_changed()
+                    end
                     if
-                        prev_context
-                        and prev_context:sub(1, #prefix) == prefix
+                        changed_key
+                        and not confirmed_boss
                         and prev_choice
                         and prev_choice ~= "NONE"
                         and C.state.room.tcp
@@ -564,6 +587,7 @@ return function(C)
             if key ~= action.key then
                 G.GAME.round_resets.blind_choices[kind] = action.key
                 if not C.refresh_blind_select_ui() then
+                    G.GAME.round_resets.blind_choices[kind] = key
                     return
                 end
             end

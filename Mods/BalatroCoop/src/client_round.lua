@@ -260,7 +260,10 @@ return function(C)
         local commit_ante, commit_type, commit_key, commit_choice =
             message:match("^ACTION_COMMIT|BLIND|([^|]+)|([^|]+)|([^|]+)|([^|]+)$")
         if commit_ante then
-            if C.state.game.committed_blind_context == commit_ante .. "|" .. commit_type then
+            local pending = C.state.game.pending_action
+            if C.state.game.committed_blind_context == commit_ante .. "|" .. commit_type
+                or (pending and pending.phase == "BLIND" and pending.ante == commit_ante and pending.kind == commit_type)
+            then
                 return
             end
             C.state.game.pending_action = {

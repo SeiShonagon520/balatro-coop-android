@@ -150,7 +150,9 @@ print("PASS: LAN sends a multi-part solo save, starts both copies, and writes se
 
 local function saved_record(checkpoint, generation)
     return ("return { protocol = 'BCOOP_3', run_id = 'run', checkpoint = '%s', generation = %d,"
-        .. " player_id = 1, native = { GAME = { balatro_coop_run = 'run' } } }"):format(checkpoint, generation)
+        .. " ante = %d, checkpoint_phase = 'BLIND:%d:Boss',"
+        .. " player_id = 1, native = { GAME = { balatro_coop_run = 'run' } } }")
+        :format(checkpoint, generation, generation, generation)
 end
 local checkpoint_files = { ["1/bcoop-checkpoint-1.jkr"] = saved_record("shared", 1) }
 function get_compressed(path) return checkpoint_files[path] end
@@ -163,6 +165,12 @@ local restore_candidates = p1.resume_candidates()
 assert(#restore_candidates == 3 and restore_candidates[1].checkpoint == "newer" and restore_candidates[3].checkpoint == "shared")
 assert(p1.can_resume_room({ "ROOM_RESTORE", "CHECKPOINT", "run", "shared" }))
 print("PASS: protected checkpoint stays available after both rotating slots are replaced")
+local room = p1.state.room
+local launch = room.lobby_launch
+room.lobby_launch, room.cloud_checkpoint = { run_id = "run" }, "shared"
+local ante, phase = p1.cloud_checkpoint_position()
+assert(ante == 1 and phase == "BLIND:1:Boss", "The recovery preview must describe the confirmed save, not the latest local write")
+room.lobby_launch, room.cloud_checkpoint = launch, nil
 
 local room_with_mods = assert(p1.Room.new(0))
 room_with_mods.clients = { { out = "" }, { out = "" } }

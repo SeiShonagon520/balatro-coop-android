@@ -248,7 +248,7 @@ class CoopRoom:
         self.focus: Optional[str] = None
         self.context: Optional[str] = None
         self.blindready: Dict[int, str] = {}
-        self.pending_blind_ready: Dict[str, Dict[int, str]] = {}
+        self.pending_blind_ready: Dict[str, Dict[int, tuple[str, str]]] = {}
         self.blindcommit: Optional[str] = None
         self.shopready: Optional[Dict[int, str]] = None
         self.shopcommit = False
@@ -858,9 +858,14 @@ class CoopRoom:
         if k == "BLIND_FOCUS" and slot == 1 and len(p) == 4:
             ctx = f"{p[1]}|{p[2]}"
             next_focus = "|".join(p[1:])
+            if ctx == self.context and self.blindcommit and next_focus != self.focus:
+                self.phase_snapshot()
+                return
             if ctx != self.context:
                 self.context = ctx
-                self.blindready = self.pending_blind_ready.pop(ctx, {})
+                early = self.pending_blind_ready.pop(ctx, {})
+                self.blindready = {player: choice for player, (focus, choice) in early.items()
+                                   if focus == next_focus}
                 self.blindcommit = None
                 if (
                     self.both_connected()
@@ -869,7 +874,7 @@ class CoopRoom:
                     and self.blindready.get(1) == self.blindready.get(2)
                 ):
                     self.blindcommit = self.blindready[1]
-            elif next_focus != self.focus and not self.blindcommit:
+            elif next_focus != self.focus:
                 self.blindready = {}
             self.focus = next_focus
             self.phase_snapshot()
@@ -900,7 +905,7 @@ class CoopRoom:
             req_ctx = f"{p[2]}|{p[3]}"
             req_focus = f"{req_ctx}|{p[4]}"
             if not self.focus or req_ctx != self.context:
-                self.pending_blind_ready.setdefault(req_ctx, {})[slot] = choice
+                self.pending_blind_ready.setdefault(req_ctx, {})[slot] = (req_focus, choice)
                 if self.focus:
                     self.phase_snapshot()
                 return

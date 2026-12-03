@@ -174,4 +174,68 @@ do
     assert(client.state.game.blind_ready[1] == "SELECT", "matching READY_STATE for new boss should apply")
 end
 
+-- 5. A conflicting late commit cannot override the first one on either client.
+do
+    local selected = make_g("bl_hook")
+    local client = new_env(2)
+    client.install_action_hooks()
+    client.handle_message("ACTION_COMMIT|BLIND|2|Boss|bl_hook|SELECT")
+    client.handle_message("BLIND_FOCUS|2|Boss|bl_wheel")
+    client.handle_message("ACTION_COMMIT|BLIND|2|Boss|bl_wheel|SELECT")
+    client.refresh_ready_context()
+    client.update_ready_commit()
+    assert(G.GAME.round_resets.blind_choices.Boss == "bl_hook" and selected() == 1)
+end
+
+-- 6. The reroll toast is shown once and the rebuilt selection waits for the animation.
+do
+    make_g("bl_hook")
+    local client = new_env(2)
+    local notices = 0
+    client.show_boss_changed = function() notices = notices + 1 end
+    client.refresh_ready_context()
+    G.CONTROLLER.locks.boss_reroll = true
+    client.handle_message("BLIND_FOCUS|2|Boss|bl_wheel")
+    client.refresh_ready_context()
+    assert(G.GAME.round_resets.blind_choices.Boss == "bl_hook" and notices == 0)
+    G.CONTROLLER.locks.boss_reroll = nil
+    client.refresh_ready_context()
+    client.refresh_ready_context()
+    assert(G.GAME.round_resets.blind_choices.Boss == "bl_wheel" and notices == 1)
+    assert(client.ui_refreshes == 1)
+end
+
+-- 7. The LAN server freezes its commit and retains only early votes for the exact key.
+do
+    local host = new_env(1)
+    host.Room.__index = host.Room
+    host.socket = {
+        bind = function() return { settimeout = function() end } end,
+        gettime = function() return 0 end,
+    }
+    host.encode_session_state = function() return "COOP_CHECKPOINT" end
+    assert(loadfile("Mods/BalatroCoop/src/server.lua"))()(host)
+    local room = assert(host.Room.new(0))
+    room.started = true
+    room.clients = {
+        [1] = { version = host.WIRE_VERSION, out = "" },
+        [2] = { version = host.WIRE_VERSION, out = "" },
+    }
+    room:handle_round(1, "BLIND_FOCUS|2|Boss|bl_hook")
+    room:handle_round(1, "READY|BLIND|2|Boss|bl_hook|SELECT")
+    room:handle_round(2, "READY|BLIND|2|Boss|bl_hook|SELECT")
+    assert(room.blindcommit == "SELECT")
+    room:handle_round(1, "BLIND_FOCUS|2|Boss|bl_wheel")
+    assert(room.focus == "2|Boss|bl_hook")
+    assert(not room.clients[2].out:find("ACTION_COMMIT|BLIND|2|Boss|bl_wheel", 1, true))
+
+    room:handle_round(1, "BLIND_FOCUS|3|Small|bl_small")
+    room:handle_round(1, "READY|BLIND|3|Boss|bl_hook|SELECT")
+    room:handle_round(2, "READY|BLIND|3|Boss|bl_wheel|SELECT")
+    room:handle_round(1, "BLIND_FOCUS|3|Boss|bl_wheel")
+    assert(not room.blindcommit and room.blindready[1] == nil and room.blindready[2] == "SELECT")
+    room:handle_round(1, "READY|BLIND|3|Boss|bl_wheel|SELECT")
+    assert(room.blindcommit == "SELECT")
+end
+
 print("test_boss_reroll: ok")
