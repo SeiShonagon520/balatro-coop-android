@@ -1,6 +1,18 @@
 return function(C)
     local M = C.mod_center
-    local query_limit, query_scale = 44, 0.32
+    local query_limit = 44
+    local font_setting = "bcoop-mod-font-size.txt"
+    local sizes = {
+        { scale = 1, rows = 3, key = "font_standard" },
+        { scale = 1.12, rows = 3, key = "font_large" },
+        { scale = 1.25, rows = 2, key = "font_largest" },
+    }
+    local saved_size = tonumber(love.filesystem.read(font_setting))
+    local size_index = sizes[saved_size] and saved_size or 2
+
+    local function font_scale(scale)
+        return scale * sizes[size_index].scale
+    end
     local editing_overlay
     local summaries = assert(SMODS.load_file("src/mod_center_zh.lua", SMODS.current_mod.id))()
     local zh = {
@@ -8,7 +20,7 @@ return function(C)
         paste = "粘贴", clear = "清空", refresh = "刷新目录", prev = "上一页", next = "下一页",
         search_hint = "名称、作者或简介", untranslated = "暂无中文简介",
         type_query = "输入搜索关键词", dependency = "需要 %s", dependency_available = "（当前 %s）",
-        unsupported = "此包的格式不受支持", too_large = "下载包超出 24 MiB 上限",
+        unsupported = "此包的格式不受支持", too_large = "下载包超出 96 MiB 上限",
         install = "安装此版本", enable = "启用", disable = "禁用", remove = "删除",
         restore = "恢复为禁用", rollback = "恢复上一版", restart = "重启游戏",
         back = "返回", empty = "没有匹配的 Mod", wait = "正在下载…",
@@ -17,13 +29,17 @@ return function(C)
         enabled = "已启用", not_loaded = "已启用 · 未加载", disabled = "已禁用", removed = "已删除", saved = "已处理",
         author = "作者", delete_hint = "删除后可恢复文件，含此 Mod 内容的存档请先备份。",
         recovered = "上次启动未完成，已恢复之前的 Mod 状态。",
+        font_standard = "字号 标准", font_large = "字号 大", font_largest = "字号 特大",
+        font_error = "字号设置未能保存。",
+        connecting = "正在连接下载服务器…", installing = "下载完成，正在校验并安装…",
+        progress_bytes = "%d%% · %.1f / %.1f MiB", progress_unknown = "已下载 %.1f MiB",
     }
     local en = {
         title = "Mod Manager", entry = "Discover & manage", discover = "Discover", installed = "Installed", search = "Search",
-        paste = "Paste", clear = "Clear", refresh = "Refresh catalog", prev = "Previous", next = "Next",
+        paste = "Paste", clear = "Clear", refresh = "Refresh", prev = "Previous", next = "Next",
         search_hint = "Name or author",
         type_query = "Type to search", dependency = "Requires %s", dependency_available = " (have %s)",
-        unsupported = "Unsupported package", too_large = "Package exceeds the 24 MiB download limit",
+        unsupported = "Unsupported package", too_large = "Package exceeds the 96 MiB download limit",
         install = "Install this version", enable = "Enable", disable = "Disable", remove = "Delete",
         restore = "Restore as disabled", rollback = "Restore previous", restart = "Restart game",
         back = "Back", empty = "No matching mods", wait = "Downloading…",
@@ -32,6 +48,10 @@ return function(C)
         enabled = "Enabled", not_loaded = "Enabled · not loaded", disabled = "Disabled", removed = "Deleted", saved = "Done",
         author = "Author", delete_hint = "You can restore the files. Back up saves that use this mod first.",
         recovered = "The previous startup was interrupted. The Mod change was rolled back.",
+        font_standard = "Text M", font_large = "Text L", font_largest = "Text XL",
+        font_error = "Text size could not be saved.",
+        connecting = "Connecting to download server…", installing = "Downloaded. Checking and installing…",
+        progress_bytes = "%d%% · %.1f / %.1f MiB", progress_unknown = "%.1f MiB downloaded",
     }
 
     local function t(key)
@@ -43,7 +63,7 @@ return function(C)
     end
 
     local function label(text, scale)
-        return row({ { n = G.UIT.T, config = { text = tostring(text), scale = scale or 0.25, colour = G.C.UI.TEXT_LIGHT } } })
+        return row({ { n = G.UIT.T, config = { text = tostring(text), scale = font_scale(scale or 0.33), colour = G.C.UI.TEXT_LIGHT } } })
     end
 
     local function text_prefix(text, length)
@@ -60,7 +80,7 @@ return function(C)
         text = text:gsub("%s+", " "):gsub("%c", ""):match("^ *(.-) *$")
         if text == "" then return {} end
         local font = G.LANG.font
-        local width = (tiles or 7.4) * G.TILESIZE / (font.squish * scale * font.FONTSCALE)
+        local width = (tiles or 7.4) * G.TILESIZE / (font.squish * font_scale(scale) * font.FONTSCALE)
         local _, lines = font.FONT:getWrap(text, width)
         return lines
     end
@@ -70,7 +90,7 @@ return function(C)
     end
 
     local function update_search_display()
-        local lines = summary_lines(M.query, query_scale, 3.7)
+        local lines = summary_lines(M.query, 0.34, 3.25)
         if #lines > 1 then
             M.query_display = "…" .. lines[#lines]
         else
@@ -96,12 +116,12 @@ return function(C)
         return {
             n = G.UIT.C,
             config = {
-                align = "cm", minw = 4, maxw = 4.2, minh = 0.6, r = 0.1, padding = 0.04,
+                align = "cm", minw = 3.5, maxw = 3.7, minh = 0.56, r = 0.1, padding = 0.04,
                 colour = G.C.BLUE, hover = true, shadow = true, button = "coop_mod_focus_search",
             },
             nodes = { row({ {
                 n = G.UIT.T,
-                config = { ref_table = M, ref_value = "query_display", scale = query_scale, colour = G.C.UI.TEXT_LIGHT },
+                config = { ref_table = M, ref_value = "query_display", scale = font_scale(0.34), colour = G.C.UI.TEXT_LIGHT },
             } }) },
         }
     end
@@ -122,14 +142,33 @@ return function(C)
             return string.format(t("dependency"), dep)
                 .. (available and string.format(t("dependency_available"), tostring(available)) or "")
         end
-        return t(reason == "Package exceeds the 24 MiB download limit" and "too_large" or "unsupported")
+        return t(reason == "Package exceeds the 96 MiB download limit" and "too_large" or "unsupported")
     end
 
-    local function button(key, callback, payload, width)
+    local function button(key, callback, payload, width, lines)
         return UIBox_button({
-            label = { t(key) }, button = callback, minw = width or 2, minh = 0.43,
-            scale = 0.28, colour = G.C.BLUE, col = true, ref_table = payload ~= nil and { value = payload } or nil,
+            label = lines or { t(key) }, button = callback, minw = width or 1.65, minh = 0.50,
+            scale = font_scale(0.34), colour = G.C.BLUE, col = true,
+            ref_table = payload ~= nil and { value = payload } or nil,
         })
+    end
+
+    local function fitted_lines(text, scale, tiles, max_lines)
+        local lines = summary_lines(text, scale, tiles)
+        if #lines <= max_lines then return lines end
+        local line = lines[max_lines]
+        while line ~= "" and #summary_lines(line .. "…", scale, tiles) > 1 do
+            line = line:gsub("[^\128-\191][\128-\191]*$", "")
+        end
+        lines[max_lines] = line .. "…"
+        for i = #lines, max_lines + 1, -1 do lines[i] = nil end
+        return lines
+    end
+
+    local function add_lines(items, text, scale, max_lines)
+        for _, line in ipairs(fitted_lines(text, scale, 7.4, max_lines)) do
+            items[#items + 1] = label(line, scale)
+        end
     end
 
     local function overlay(items, back)
@@ -138,29 +177,55 @@ return function(C)
         }) })
     end
 
+    local function download_status(items)
+        local p = M.progress
+        if not p then return end
+        if p.phase ~= "downloading" then
+            items[#items + 1] = label(t(p.phase), 0.33)
+            return
+        end
+        local received, total = p.received / 1048576, p.total / 1048576
+        if total <= 0 then
+            items[#items + 1] = label(string.format(t("progress_unknown"), received), 0.33)
+            return
+        end
+        local fraction = math.min(1, received / total)
+        items[#items + 1] = label(string.format(t("progress_bytes"), math.floor(fraction * 100), received, total), 0.33)
+        local fill, width = {}, 6.8
+        if fraction > 0 then
+            fill[#fill + 1] = { n = G.UIT.C, config = { colour = G.C.GREEN, minw = width * fraction, minh = 0.14 } }
+        end
+        if fraction < 1 then
+            fill[#fill + 1] = { n = G.UIT.C, config = { colour = G.C.GREY, minw = width * (1 - fraction), minh = 0.14 } }
+        end
+        items[#items + 1] = row(fill)
+    end
+
     function M.show()
         M.open = true
         local editing = search_active()
-        local status = M.busy and t("wait") or M.status
+        local status = M.busy and not M.progress and t("wait") or M.status
         if not status and M.pending() then status = t("current") end
         local recovered = love.filesystem.read("bcoop-mod-center/recovered")
         if not status and recovered then status = t("recovered") end
         local items = {
             label(t("title"), 0.44),
             row({
-                button("discover", "coop_mod_tab", "discover", 2.7),
-                button("installed", "coop_mod_tab", "installed", 2.7),
+                button("discover", "coop_mod_tab", "discover", 2.15),
+                button("installed", "coop_mod_tab", "installed", 2.15),
+                button(sizes[size_index].key, "coop_mod_font_size", nil, 2.35),
             }),
         }
-        if status then items[#items + 1] = label(text_prefix(status, 108), 0.23) end
+        if status and not M.progress then add_lines(items, status, 0.32, 2) end
+        download_status(items)
         if M.pending() then items[#items + 1] = row({ button("restart", "coop_mod_restart", nil, 4) }) end
         if M.tab ~= "installed" then
             update_search_display()
             items[#items + 1] = row({
                 search_field(),
-                button("search", "coop_mod_search"),
-                button("paste", "coop_mod_paste"),
-                button("clear", "coop_mod_clear"),
+                button("search", "coop_mod_search", nil, 1.25),
+                button("paste", "coop_mod_paste", nil, 1.25),
+                button("clear", "coop_mod_clear", nil, 1.25),
             })
         end
 
@@ -184,16 +249,17 @@ return function(C)
                 for _, pkg in ipairs(group) do matches[#matches + 1] = pkg end
             end
         end
-        local pages = math.max(1, math.ceil(#matches / 4))
+        local page_size = sizes[size_index].rows
+        local pages = math.max(1, math.ceil(#matches / page_size))
         M.page = math.min(M.page, pages)
-        for i = (M.page - 1) * 4 + 1, math.min(M.page * 4, #matches) do
+        for i = (M.page - 1) * page_size + 1, math.min(M.page * page_size, #matches) do
             local entry = matches[i]
             local title = entry.state and (entry.name .. " · " .. t(entry.state)) or entry.full_name
-            items[#items + 1] = row({ button(text_prefix(title, 56), "coop_mod_details", entry, 7) })
+            local title_lines = fitted_lines(title, 0.34, 6.85, 2)
+            items[#items + 1] = row({ button(title, "coop_mod_details", entry, 7.05, title_lines) })
             if chinese then
                 local summary = summaries[entry.full_name or entry.key] or t("untranslated")
-                local lines = summary_lines(summary, 0.26)
-                items[#items + 1] = label(lines[1] .. (#lines > 1 and "…" or ""), 0.26)
+                add_lines(items, summary, 0.33, 1)
             end
         end
         if #matches == 0 and not M.busy and (M.tab == "installed" or M.catalog) then
@@ -216,8 +282,15 @@ return function(C)
                 :gsub("^Download failed", "下载失败")
                 :gsub("^Invalid catalog$", "目录数据无法读取")
                 :gsub("^Download timed out or could not start$", "下载超时或未能启动")
-                :gsub("^Package exceeds the 24 MiB download limit$", zh.too_large)
+                :gsub("^Package exceeds the 96 MiB download limit$", zh.too_large)
                 :gsub("^Unsupported package$", zh.unsupported)
+                :gsub("^Response too large$", zh.too_large)
+                :gsub("^Package download was incomplete$", "下载不完整，请重试")
+                :gsub("^Cannot write downloaded Mod$", "无法写入下载文件，请检查可用空间")
+                :gsub("^Invalid ZIP archive$", "下载内容不是可读取的 ZIP 压缩包")
+                :gsub("^ZIP has too many entries$", "压缩包文件数量过多")
+                :gsub("^ZIP expands beyond the size limit$", "压缩包解包体积超过 320 MiB")
+                :gsub("^ZIP must contain one Steamodded Mod with a JSON manifest$", "压缩包需要包含一个带 JSON 清单的 Steamodded MOD")
                 :gsub("^Restart before making another change$", "请先重启游戏，再进行下一项更改")
                 :gsub("^Return to the main menu before installing a Mod$", "请先回到游戏主菜单，再安装 Mod")
         end
@@ -243,13 +316,12 @@ return function(C)
     local function details()
         local entry = M.selected
         if not entry then return M.show() end
-        local items = { label(text_prefix(entry.full_name or entry.name, 64), 0.4) }
+        local items = {}
+        add_lines(items, entry.full_name or entry.name, 0.39, 2)
         local chinese = C.is_zh()
         local summary = chinese and summaries[entry.full_name or entry.key]
         if summary then
-            for _, line in ipairs(summary_lines(summary, 0.28)) do
-                items[#items + 1] = label(line, 0.28)
-            end
+            add_lines(items, summary, 0.33, 5)
         end
         if entry.state then
             local state = entry.state == "enabled" and not entry.loaded and not M.pending() and "not_loaded" or entry.state
@@ -269,25 +341,20 @@ return function(C)
             local ver = entry.versions[M.version_index]
             if not summary then
                 if chinese then items[#items + 1] = label(t("untranslated")) end
-                local lines = summary_lines(ver.description, 0.23)
-                for i = 1, math.min(#lines, 3) do
-                    items[#items + 1] = label(lines[i] .. (i == 3 and #lines > 3 and "…" or ""), 0.23)
-                end
+                add_lines(items, ver.description, 0.33, 4)
             end
-            items[#items + 1] = label(t("author") .. " " .. tostring(entry.owner) .. " · " .. tostring(ver.version_number))
+            add_lines(items, t("author") .. " " .. tostring(entry.owner) .. " · " .. tostring(ver.version_number), 0.33, 2)
             items[#items + 1] = label(t(M.android_verified and M.android_verified(entry, ver) and "android" or "unknown"))
             items[#items + 1] = label(string.format("%.1f MB", (tonumber(ver.file_size) or 0) / 1048576))
             if type(ver.dependencies) == "table" and #ver.dependencies > 0 then
                 items[#items + 1] = label(t("dependencies"))
                 for i = 1, math.min(#ver.dependencies, 3) do
-                    items[#items + 1] = label(tostring(ver.dependencies[i]):sub(1, 72), 0.22)
+                    add_lines(items, tostring(ver.dependencies[i]), 0.32, 1)
                 end
             end
             local blocker, available = M.install_blocker(entry, ver)
             if blocker then
-                for _, line in ipairs(summary_lines(blocker_text(blocker, available), 0.27)) do
-                    items[#items + 1] = label(line, 0.27)
-                end
+                add_lines(items, blocker_text(blocker, available), 0.33, 2)
             end
             local actions = {}
             if M.version_index > 1 then actions[#actions + 1] = button("<", "coop_mod_version", -1) end
@@ -326,7 +393,18 @@ return function(C)
             M.open = false
             G.FUNCS.mods_button()
         end
+        M.on_progress = function()
+            if M.open and G.OVERLAY_MENU then M.show() end
+        end
         G.FUNCS.coop_mod_show = M.show
+        G.FUNCS.coop_mod_font_size = function()
+            stop_search_input()
+            local first = (M.page - 1) * sizes[size_index].rows
+            size_index = size_index % #sizes + 1
+            M.page = math.floor(first / sizes[size_index].rows) + 1
+            if not love.filesystem.write(font_setting, tostring(size_index)) then M.status = t("font_error") end
+            M.show()
+        end
         G.FUNCS.coop_mod_tab = function(e)
             stop_search_input()
             M.page, M.tab, M.status = 1, e.config.ref_table.value, nil
@@ -392,7 +470,10 @@ return function(C)
             finish(problem)
         end
         G.FUNCS.coop_mod_ask_remove = function()
-            overlay({ label(t("delete_hint"), 0.25), row({ button("confirm", "coop_mod_change", "remove", 3) }) }, "coop_mod_show")
+            local items = {}
+            add_lines(items, t("delete_hint"), 0.33, 4)
+            items[#items + 1] = row({ button("confirm", "coop_mod_change", "remove", 3) })
+            overlay(items, "coop_mod_show")
         end
         G.FUNCS.coop_mod_restart = function()
             if not M.busy then

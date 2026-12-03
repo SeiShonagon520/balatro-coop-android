@@ -5,8 +5,9 @@ return function(C)
     local paths = assert(SMODS.load_file("src/mod_boot.lua", SMODS.current_mod.id))()()
     local root = paths.root
     local catalog_url = "https://thunderstore.io/c/balatro/api/v1/package/"
-    local max_zip = 24 * 1024 * 1024
+    local max_zip = 96 * 1024 * 1024
     local serial = 0
+    local retired = {}
 
     local function valid_key(key)
         return type(key) == "string" and #key <= 100 and key:match("^[%w_%-]+$")
@@ -21,8 +22,11 @@ return function(C)
     local function at_least(actual, minimum)
         if tostring(actual) == tostring(minimum) then return true end
         local function parts(s)
-            local a, b, c = tostring(s):match("^v?(%d+)%.(%d+)%.(%d+)")
-            return tonumber(a), tonumber(b), tonumber(c)
+            local a, b, rest = tostring(s):match("^%s*[vV]?(%d+)%.(%d+)(.*)$")
+            if not a then return end
+            local c = rest:match("^%.(%d+)")
+            if not c and rest:sub(1, 1) == "." then return end
+            return tonumber(a), tonumber(b), tonumber(c) or 0
         end
         local a, b, c = parts(actual)
         local x, y, z = parts(minimum)
@@ -32,7 +36,7 @@ return function(C)
         return c >= z
     end
 
-    local function android_http(url, limit, callback)
+    local function android_http(url, limit, callback, archive)
         local ffi = require("ffi")
         local binary = "mod-center-native/https-" .. ffi.arch .. ".so"
         local path = root .. "/https-" .. ffi.arch .. ".so"
@@ -51,41 +55,121 @@ return function(C)
         local channel_name = "bcoop.mod-center.http." .. serial
         local worker = love.thread.newThread([[
             require "love.thread"
-            local path, url, limit, channel_name = ...
-            local ok, status, body = pcall(function()
-                local loader = assert(package.loadlib(path, "luaopen_https"))
-                local https = loader()
-                return https.request(url, {
-                    headers = { ["User-Agent"] = "BalatroCoop-ModCenter/0.4", ["Accept"] = "*/*" },
-                    timeout = 20,
-                })
+            require "love.filesystem"
+            local path, url, limit, channel_name, destination = ...
+            local channel = love.thread.getChannel(channel_name)
+            local file
+            local ok, result = pcall(function()
+                local https = assert(package.loadlib(path, "luaopen_https"))()
+                local function request(range)
+                    local headers = { ["User-Agent"] = "BalatroCoop-ModCenter/0.4", ["Accept-Encoding"] = "identity" }
+                    if range then headers.Range = range end
+                    return https.request(url, {headers = headers, timeout = 45})
+                end
+                if not destination then
+                    local status, body = request()
+                    if type(body) == "string" and #body > limit then return { status = 0, body = "Response too large" } end
+                    return { status = status, body = body }
+                end
+
+                file = assert(love.filesystem.newFile(destination, "w"))
+                local chunk_size = 4 * 1024 * 1024
+                local received, total = 0, nil
+                repeat
+                    local last = received + chunk_size - 1
+                    if total then last = math.min(last, total - 1) end
+                    local status, body, response = request("bytes=" .. received .. "-" .. last)
+                    if status == 0 or status == 408 or (status and status >= 500) then
+                        status, body, response = request("bytes=" .. received .. "-" .. last)
+                    end
+                    if status == 200 and received > 0 then error("Package download was incomplete") end
+                    if status ~= 206 and status ~= 200 then return { status = status or 0, body = body } end
+                    assert(type(body) == "string" and #body > 0, "Package download was incomplete")
+                    if status == 200 then
+                        total = #body
+                    else
+                        local range
+                        for name, value in pairs(response or {}) do
+                            if name:lower() == "content-range" then range = value; break end
+                        end
+                        local first, current_last, reported
+                        if type(range) == "string" then
+                            first, current_last, reported = range:match("^bytes (%d+)%-(%d+)/(%d+)$")
+                        end
+                        first, current_last, reported = tonumber(first), tonumber(current_last), tonumber(reported)
+                        assert(reported and first == received and current_last == received + #body - 1
+                            and current_last <= last and current_last < reported and (not total or total == reported),
+                            "Package download was incomplete")
+                        total = reported
+                    end
+                    assert(total <= limit and received + #body <= limit, "Response too large")
+                    assert(file:write(body), "Cannot write downloaded Mod")
+                    received = received + #body
+                    channel:push({ received = received, total = total })
+                until received == total
+                return { status = 200, file = destination }
             end)
-            if not ok then body, status = status, 0 end
-            if type(body) == "string" and #body > limit then body, status = "Response too large", 0 end
-            love.thread.getChannel(channel_name):push({ status = status, body = body })
+            if file then file:close() end
+            if not ok then result = { status = 0, body = tostring(result) } end
+            if destination and not result.file then love.filesystem.remove(destination) end
+            channel:push(result)
         ]])
         local channel = love.thread.getChannel(channel_name)
-        M.http_request = { thread = worker, channel = channel, callback = callback, started = love.timer.getTime() }
-        worker:start(fs.getSaveDirectory() .. "/" .. path, url, limit, channel_name)
+        local destination
+        if archive then
+            assert(fs.createDirectory(root))
+            destination = root .. "/download-" .. serial .. ".zip"
+        end
+        M.http_request = { thread = worker, channel = channel, callback = callback, started = love.timer.getTime(), file = destination }
+        worker:start(fs.getSaveDirectory() .. "/" .. path, url, limit, channel_name, destination)
+    end
+
+    local function progress(phase, received, total)
+        M.progress = phase and { phase = phase, received = received, total = total } or nil
+        if M.on_progress then M.on_progress() end
     end
 
     function M.poll()
+        for i = #retired, 1, -1 do
+            local request = retired[i]
+            if not request.thread:isRunning() then
+                if request.file then fs.remove(request.file) end
+                table.remove(retired, i)
+            end
+        end
+        if M.install_task then
+            local install = M.install_task
+            M.install_task = nil
+            install()
+            return
+        end
         local request = M.http_request
         if not request then return end
         local result = request.channel:pop()
+        while result and result.received do
+            request.started = love.timer.getTime()
+            progress("downloading", result.received, result.total)
+            result = request.channel:pop()
+        end
         if result then
             M.http_request = nil
-            if result.status == 200 and type(result.body) == "string" then request.callback(result.body)
-            else request.callback(nil, "Download failed (" .. tostring(result.status) .. "): " .. tostring(result.status == 0 and result.body or "")) end
-        elseif request.thread:getError() or love.timer.getTime() - request.started > 45 then
+            if result.status == 200 and (result.file or type(result.body) == "string") then
+                request.callback(result.body, nil, result.file)
+            else
+                local problem = result.status == 0 and tostring(result.body or "") or ""
+                local message = problem:match("^.-:%d+: (.+)$") or problem
+                request.callback(nil, message ~= "" and message or ("Download failed (" .. tostring(result.status) .. ")"))
+            end
+        elseif request.thread:getError() or love.timer.getTime() - request.started > (request.file and 100 or 45) then
             M.http_request = nil
+            retired[#retired + 1] = request
             request.callback(nil, "Download timed out or could not start")
         end
     end
 
-    local function http(url, limit, callback)
+    local function http(url, limit, callback, archive)
         if love.system.getOS() == "Android" then
-            local ok, err = pcall(android_http, url, limit, callback)
+            local ok, err = pcall(android_http, url, limit, callback, archive)
             if not ok then callback(nil, tostring(err)) end
             return
         end
@@ -238,7 +322,7 @@ return function(C)
             for _, name in ipairs(fs.getDirectoryItems(path)) do
                 assert(name ~= "." and name ~= ".." and #name < 160 and not name:find("[/\\:%c]") and not name:match("^%.bcoop") and not name:match("[%. ]$"), "Unsafe ZIP path")
                 count = count + 1
-                assert(count <= 2500, "ZIP has too many entries")
+                assert(count <= 10000, "ZIP has too many entries")
                 local full = path .. "/" .. name
                 local item = assert(fs.getInfo(full))
                 if item.type == "directory" then
@@ -247,7 +331,7 @@ return function(C)
                     local ext = (name:match("%.([^.]+)$") or ""):lower()
                     assert(item.type == "file" and not native[ext], "ZIP includes unsupported executable files")
                     size = size + item.size
-                    assert(size <= 100 * 1024 * 1024, "ZIP expands beyond the size limit")
+                    assert(size <= 320 * 1024 * 1024, "ZIP expands beyond the size limit")
                     if ext == "json" and item.size < 128 * 1024 then
                         local data = decode(fs.read(full))
                         if data and valid_key(data.id) and type(data.main_file) == "string"
@@ -279,22 +363,28 @@ return function(C)
             or type(version.version_number) ~= "string" or not version.version_number:match("^%d+%.%d+%.%d+$")
             or type(version.file_size) ~= "number"
         then return "Unsupported package" end
-        if version.file_size > max_zip then return "Package exceeds the 24 MiB download limit" end
+        if version.file_size > max_zip then return "Package exceeds the 96 MiB download limit" end
     end
 
     function M.install(pkg, version, done)
         if paths.pending() then done("Restart before making another change"); return end
         local blocker = M.install_blocker(pkg, version)
         if blocker then done(blocker); return end
-        local url = "https://thunderstore.io/package/download/" .. pkg.owner .. "/" .. pkg.name .. "/" .. version.version_number .. "/"
-        http(url, max_zip, function(body, err)
-            if not body then done(err); return end
+        local url = "https://ccdn.thunderstore.io/live/repository/packages/"
+            .. pkg.owner .. "-" .. pkg.name .. "-" .. version.version_number .. ".zip"
+        progress("connecting", 0, version.file_size)
+        local function finish(problem)
+            M.progress = nil
+            done(problem)
+        end
+        local function install(body, file)
             local room = C.state.room
             if room.tcp or room.connecting or G.STAGE ~= G.STAGES.MAIN_MENU then
-                done("Return to the main menu before installing a Mod")
+                if file then fs.remove(file) end
+                finish("Return to the main menu before installing a Mod")
                 return
             end
-            local zip, mount = root .. "/download.zip", "__bcoop_package__"
+            local zip, mount = file or root .. "/download.zip", "__bcoop_package__"
             local key = pkg.full_name
             local staged, active = root .. "/staging/" .. key, paths.active(key)
             local disabled, backup = paths.disabled(key), paths.backup(key)
@@ -302,7 +392,7 @@ return function(C)
             local ok, failure = pcall(function()
                 paths.prepare()
                 paths.clear(staged)
-                assert(fs.write(zip, body))
+                if body then assert(fs.write(zip, body), "Cannot write downloaded Mod") end
                 assert(fs.mount(zip, mount, false), "Invalid ZIP archive")
                 local found = inspect(mount)
                 assert(found.meta.id ~= "BalatroCoop" and found.meta.id ~= "Steamodded" and found.meta.id ~= "Lovely", "Built-in Mod is protected")
@@ -313,7 +403,7 @@ return function(C)
                 assert(fs.write(staged .. "/.bcoop-package", JSON.encode({
                     key = key, id = found.meta.id, name = pkg.name, version = version.version_number,
                     dependencies = version.dependencies, runtime = found.meta.dependencies,
-                    fingerprint = love.data.encode("string", "hex", love.data.hash("sha256", body)),
+                    fingerprint = love.data.encode("string", "hex", love.data.hash("sha256", body or assert(fs.newFileData(zip)))),
                 })))
                 if not fs.getInfo(active) and fs.getInfo(disabled, "directory") then
                     assert(package_meta(disabled), "Disabled directory is unmanaged")
@@ -348,8 +438,17 @@ return function(C)
                 paths.finish()
             end
             pcall(paths.clear, staged)
-            if ok then done() else done(tostring(failure)) end
-        end)
+            if ok then finish()
+            else
+                local message = tostring(failure)
+                finish(message:match("^.-:%d+: (.+)$") or message)
+            end
+        end
+        http(url, max_zip, function(body, err, file)
+            if not body and not file then finish(err); return end
+            progress("installing")
+            M.install_task = function() install(body, file) end
+        end, true)
     end
 
     function M.change(meta, action)

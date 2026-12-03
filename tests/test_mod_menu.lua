@@ -80,7 +80,7 @@ G.C.UI = { TEXT_LIGHT = {} }
 G.TILESIZE = 20
 G.LANG = { font = {
     FONT = { getWrap = function(_, text, width)
-        assert(width > 200, "the wrapping width must be converted from tiles to font units")
+        assert(width > 120, "the wrapping width must be converted from tiles to font units")
         return #text, { text }
     end },
     FONTSCALE = 1, squish = 1,
@@ -173,6 +173,18 @@ G.FUNCS.coop_mod_search()
 assert(not details_button(new_mod) and not text_on_screen("提供操作便利功能和性能优化。"))
 G.FUNCS.coop_mod_details({ config = { ref_table = assert(details_button(cartomancer)).ref_table } })
 assert(text_on_screen(cartomancer_version.description))
+M.show()
+local before_size = assert(details_button(cartomancer)).scale
+G.FUNCS.coop_mod_font_size()
+assert(files["bcoop-mod-font-size.txt"] == "3")
+assert(assert(details_button(cartomancer)).scale > before_size)
+G.FUNCS.coop_mod_font_size()
+assert(files["bcoop-mod-font-size.txt"] == "1")
+M.progress = { phase = "downloading", received = 17 * 1048576, total = 34 * 1048576 }
+M.busy = true
+M.show()
+assert(text_on_screen("50% · 17.0 / 34.0 MiB"))
+M.progress, M.busy = nil, false
 print("PASS: discovery supports Chinese search and English fallback without changing package identity")
 G.SETTINGS = { language = "zh_CN" }
 dofile("Mods/BalatroCoop/src/i18n.lua")(C)

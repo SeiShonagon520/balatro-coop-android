@@ -150,3 +150,14 @@ self.GAME.balatro_coop_run = args.balatro_coop_run
 if args.seed and not args.balatro_coop_run then self.GAME.seeded = true end
 '''
 match_indent = true
+
+# Steamodded hands localized help strings to a vanilla API that expects a list.
+[[patches]]
+[patches.pattern]
+target = "functions/UI_definitions.lua"
+pattern = "function create_toggle(args)"
+position = "after"
+match_indent = true
+payload = '''
+    if args and type(args.info) == "string" then args.info = {args.info} end
+'''
