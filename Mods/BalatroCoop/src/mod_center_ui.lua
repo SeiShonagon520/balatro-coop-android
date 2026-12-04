@@ -185,7 +185,7 @@ return function(C)
             items[#items + 1] = label(t(p.phase), 0.33)
             return
         end
-        local received, total = p.received / 1048576, p.total / 1048576
+        local received, total = (p.received or 0) / 1048576, (p.total or 0) / 1048576
         if total <= 0 then
             items[#items + 1] = label(string.format(t("progress_unknown"), received), 0.33)
             return
@@ -205,10 +205,12 @@ return function(C)
     function M.show()
         M.open = true
         local editing = search_active()
+        if not M.busy and love.filesystem.read("bcoop-mod-center/recovered") then
+            if love.filesystem.remove then love.filesystem.remove("bcoop-mod-center/recovered") end
+            M.status = M.status or t("recovered")
+        end
         local status = M.busy and not M.progress and t("wait") or M.status
         if not status and M.pending() then status = t("current") end
-        local recovered = love.filesystem.read("bcoop-mod-center/recovered")
-        if not status and recovered then status = t("recovered") end
         local items = {
             label(t("title"), 0.44),
             row({
@@ -291,7 +293,24 @@ return function(C)
                 :gsub("^Invalid ZIP archive$", "下载内容不是可读取的 ZIP 压缩包")
                 :gsub("^ZIP has too many entries$", "压缩包文件数量过多")
                 :gsub("^ZIP expands beyond the size limit$", "压缩包解包体积超过 320 MiB")
-                :gsub("^ZIP must contain one Steamodded Mod with a JSON manifest$", "压缩包需要包含一个带 JSON 清单的 Steamodded MOD")
+                :gsub("^ZIP must contain one Steamodded Mod with a JSON manifest$", "压缩包需要包含一个有效的 Steamodded 或 Lovely MOD")
+                :gsub("^ZIP must contain one Steamodded or Lovely Mod$", "压缩包需要包含一个有效的 Steamodded 或 Lovely MOD")
+                :gsub("^ZIP folder depth exceeded$", "压缩包目录层级过深")
+                :gsub("^Unsafe ZIP path$", "压缩包包含不安全的路径名")
+                :gsub("^ZIP includes unsupported executable files$", "压缩包包含不受支持的可执行文件")
+                :gsub("^Built%-in Mod is protected$", "内置核心 Mod 受保护，无法覆盖")
+                :gsub("^Android HTTPS library missing$", "缺少安卓 HTTPS 下载组件")
+                :gsub("^HTTPS unavailable$", "当前环境不支持 HTTPS 下载")
+                :gsub("^A copy of (.+) is already installed$", "检测到 %1 已存在其他副本，请勿重复安装")
+                :gsub("^Mod no longer available$", "该 Mod 文件已不存在或不可用")
+                :gsub("^Installed directory is unmanaged$", "Mods 目录中存在同名手动安装的 Mod，无法覆盖")
+                :gsub("^Disabled directory is unmanaged$", "禁用目录中存在同名未受管 Mod，无法覆盖")
+                :gsub("^Unable to update the Mods list$", "无法更新 Mod 启用状态列表")
+                :gsub("^Enabled Mod already exists$", "Mods 目录中已存在启用的同名 Mod")
+                :gsub("^A copy of the Mod already exists$", "该 Mod 已存在活动或禁用副本")
+                :gsub("^No backup available$", "没有可供回滚的上一版本备份")
+                :gsub("^Cannot restore previous version$", "无法恢复上一版本")
+                :gsub("^Cannot update the disabled Mod$", "无法更新处于禁用状态的 Mod")
                 :gsub("^Restart before making another change$", "请先重启游戏，再进行下一项更改")
                 :gsub("^Return to the main menu before installing a Mod$", "请先回到游戏主菜单，再安装 Mod")
         end

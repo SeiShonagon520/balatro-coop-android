@@ -250,7 +250,7 @@ return function(C)
 
                 local center = G.P_CENTERS[card_data.center_key or "c_base"] or G.P_CENTERS.c_base
 
-                local center_atlas = G.ASSET_ATLAS[center.atlas or "centers"]
+                local center_atlas = G.ASSET_ATLAS[center.atlas or "centers"] or G.ASSET_ATLAS.centers
 
                 -- Final position
                 local target_x = start_x + (i - 1) * gap

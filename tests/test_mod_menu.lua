@@ -211,3 +211,311 @@ dofile("Mods/BalatroCoop/src/i18n.lua")(C)
 C.cloud_checkpoint_position = function() return 7, "BLIND:7:Boss" end
 G.FUNCS.coop_recover()
 assert(text_on_screen("恢复到第 7 底注 · Boss 盲注选关"))
+
+-- End-to-end regression suite for real Thunderstore/Steamodded/Lovely ZIP layouts,
+-- constraints, native disabled dependency detection, and one-shot recovered status.
+do
+    local vfiles, zip_files = {}, {}
+    local blacklist = {}
+    local function json_decode(s)
+        local i = 1
+        local function skip()
+            while i <= #s and s:sub(i, i):match("%s") do i = i + 1 end
+        end
+        local parse
+        local function str()
+            i = i + 1
+            local start = i
+            while i <= #s and s:sub(i, i) ~= '"' do
+                if s:sub(i, i) == "\\" then i = i + 2 else i = i + 1 end
+            end
+            local out = s:sub(start, i - 1)
+            i = i + 1
+            return out
+        end
+        parse = function()
+            skip()
+            local ch = s:sub(i, i)
+            if ch == '"' then return str() end
+            if ch == "{" then
+                i = i + 1
+                local obj = {}
+                skip()
+                if s:sub(i, i) == "}" then i = i + 1; return obj end
+                while true do
+                    skip()
+                    local k = str()
+                    skip(); i = i + 1
+                    obj[k] = parse()
+                    skip()
+                    if s:sub(i, i) == "," then i = i + 1 else i = i + 1; break end
+                end
+                return obj
+            end
+            if ch == "[" then
+                i = i + 1
+                local arr = {}
+                skip()
+                if s:sub(i, i) == "]" then i = i + 1; return arr end
+                while true do
+                    arr[#arr + 1] = parse()
+                    skip()
+                    if s:sub(i, i) == "," then i = i + 1 else i = i + 1; break end
+                end
+                return arr
+            end
+            if s:sub(i, i + 3) == "true" then i = i + 4; return true end
+            if s:sub(i, i + 4) == "false" then i = i + 5; return false end
+            if s:sub(i, i + 3) == "null" then i = i + 4; return nil end
+            local num = s:sub(i):match("^%-?%d+%.?%d*")
+            i = i + #num
+            return tonumber(num)
+        end
+        return parse()
+    end
+    local function json_encode(v)
+        if type(v) == "string" then return '"' .. v:gsub('\\', '\\\\'):gsub('"', '\\"') .. '"' end
+        if type(v) == "number" or type(v) == "boolean" then return tostring(v) end
+        if type(v) ~= "table" then return "null" end
+        if #v > 0 then
+            local parts = {}
+            for k = 1, #v do parts[k] = json_encode(v[k]) end
+            return "[" .. table.concat(parts, ",") .. "]"
+        end
+        local parts = {}
+        for k, val in pairs(v) do parts[#parts + 1] = json_encode(tostring(k)) .. ":" .. json_encode(val) end
+        return "{" .. table.concat(parts, ",") .. "}"
+    end
+    JSON = { decode = json_decode, encode = json_encode }
+    package.preload["https"] = function()
+        return {
+            asyncRequest = function(_, _, cb) cb(200, "PKZIPMOCK") end,
+        }
+    end
+    package.preload["lovely"] = function() return { version = "0.10.0" } end
+    package.preload["SMODS.preflight.loader"] = function()
+        return {
+            addToBlacklist = function(name) blacklist[name] = true end,
+            removeFromBlacklist = function(name) blacklist[name] = nil end,
+        }
+    end
+    local function list_dir(dir)
+        local prefix = dir == "" and "" or (dir .. "/")
+        local seen, items = {}, {}
+        for k in pairs(vfiles) do
+            if k:sub(1, #prefix) == prefix then
+                local rest = k:sub(#prefix + 1)
+                local head = rest:match("^([^/]+)")
+                if head and not seen[head] then
+                    seen[head] = true
+                    items[#items + 1] = head
+                end
+            end
+        end
+        table.sort(items)
+        return items
+    end
+    local function path_info(path, filter)
+        if vfiles[path] ~= nil then
+            if filter and filter ~= "file" then return nil end
+            return { type = "file", size = #vfiles[path] }
+        end
+        local prefix = path .. "/"
+        for k in pairs(vfiles) do
+            if k:sub(1, #prefix) == prefix then
+                if filter and filter ~= "directory" then return nil end
+                return { type = "directory", size = 0 }
+            end
+        end
+        return nil
+    end
+    local mounted = false
+    local orig_rename = os.rename
+    os.rename = function(old_p, new_p)
+        local prefix = "@save/"
+        if old_p:sub(1, #prefix) ~= prefix or new_p:sub(1, #prefix) ~= prefix then
+            return orig_rename(old_p, new_p)
+        end
+        local src, dst = old_p:sub(#prefix + 1), new_p:sub(#prefix + 1)
+        local moved, sub = false, src .. "/"
+        local snap = {}
+        for k, v in pairs(vfiles) do snap[k] = v end
+        for k, v in pairs(snap) do
+            if k == src then
+                vfiles[k] = nil; vfiles[dst] = v; moved = true
+            elseif k:sub(1, #sub) == sub then
+                vfiles[k] = nil; vfiles[dst .. "/" .. k:sub(#sub + 1)] = v; moved = true
+            end
+        end
+        return moved or nil
+    end
+    love = {
+        system = { getOS = function() return "Windows" end, getClipboardText = function() return "" end },
+        timer = { getTime = function() return 100 end },
+        data = {
+            hash = function() return "0123456789abcdef" end,
+            encode = function(_, _, d) return d end,
+        },
+        filesystem = {
+            getSaveDirectory = function() return "@save" end,
+            getInfo = path_info,
+            getDirectoryItems = list_dir,
+            read = function(path)
+                if path == "Mods/lovely/blacklist.txt" then
+                    local out = {}
+                    for k in pairs(blacklist) do out[#out + 1] = k end
+                    return table.concat(out, "\n")
+                end
+                local data = vfiles[path]
+                if data == nil then return nil, "missing" end
+                return data, #data
+            end,
+            write = function(path, value) vfiles[path] = value; return true end,
+            remove = function(path)
+                vfiles[path] = nil
+                local prefix = path .. "/"
+                for k in pairs(vfiles) do
+                    if k:sub(1, #prefix) == prefix then vfiles[k] = nil end
+                end
+                return true
+            end,
+            createDirectory = function() return true end,
+            mount = function(_, target)
+                mounted = target
+                for k, v in pairs(zip_files) do vfiles[target .. "/" .. k] = v end
+                return true
+            end,
+            unmount = function()
+                if mounted then
+                    local prefix = mounted .. "/"
+                    for k in pairs(vfiles) do
+                        if k:sub(1, #prefix) == prefix then vfiles[k] = nil end
+                    end
+                    mounted = false
+                end
+                return true
+            end,
+        },
+        keyboard = { setTextInput = function() end },
+    }
+    SMODS = {
+        version = "26.829.0",
+        current_mod = { id = "BalatroCoop" },
+        Mods = {
+            BalatroCoop = { can_load = true, version = "0.4.6" },
+            Amulet = { can_load = true, version = "1.2.0" },
+        },
+        provided_mods = {
+            Talisman = { { version = "2.2.0", mod = { can_load = true } } },
+        },
+        load_file = function(path) return assert(loadfile("Mods/BalatroCoop/" .. path)) end,
+    }
+    G.VERSION = "1.0.1o-FULL"
+    local C2 = { is_zh = function() return true end, state = { room = {}, ui = {}, market = {} }, hooks = {} }
+    dofile("Mods/BalatroCoop/src/mod_center.lua")(C2)
+    local M2 = C2.mod_center
+    dofile("Mods/BalatroCoop/src/mod_center_ui.lua")(C2)
+    C2.install_mod_center_ui()
+
+    local function install_zip(pkg, ver, tree)
+        zip_files = tree
+        local done_called, err_out = false, nil
+        M2.install(pkg, ver, function(err) done_called = true; err_out = err end)
+        M2.poll()
+        assert(done_called, "expected install callback")
+        return err_out
+    end
+
+    -- 1. Subdirectory main_file + UTF-8 BOM + OR dependency (`Talisman | Amulet`) + __MACOSX skip
+    local err1 = install_zip(
+        { full_name = "BakersDozenBagels-Bakery", owner = "BakersDozenBagels", name = "Bakery" },
+        { version_number = "1.0.0", file_size = 1024, dependencies = {} },
+        {
+            ["Bakery/Bakery.json"] = "\239\187\191" .. '{"id":"Bakery","main_file":"src/main.lua","dependencies":["Talisman | Amulet (>=1.0.0)","Steamodded (>>1.0.0)","Steamodded (>=26.829.0)","Balatro (>=1.0.1n)"]}',
+            ["Bakery/src/main.lua"] = "return {}",
+            ["__MACOSX/._Bakery.json"] = "junk",
+        }
+    )
+    assert(not err1, "Expected Bakery subpath/BOM/OR/>> to install, got: " .. tostring(err1))
+    assert(vfiles["Mods/bcoop_BakersDozenBagels-Bakery/src/main.lua"] == "return {}")
+    assert(not vfiles["Mods/bcoop_BakersDozenBagels-Bakery/__MACOSX/._Bakery.json"])
+    vfiles["bcoop-mod-center/pending"] = nil
+
+    -- 2. Same-directory duplicate JSON manifests (Paperback metadata.json + paperback.json)
+    local err2 = install_zip(
+        { full_name = "PaperbackedProjects-Paperback", owner = "PaperbackedProjects", name = "Paperback" },
+        { version_number = "0.9.1", file_size = 1024, dependencies = {} },
+        {
+            ["metadata.json"] = '{"id":"paperback","main_file":"paperback.lua","dependencies":["Steamodded (>=26.829.0)"]}',
+            ["paperback.json"] = '{"id":"paperback","main_file":"paperback.lua","dependencies":["Steamodded (>=26.829.0)"]}',
+            ["paperback.lua"] = "return {}",
+        }
+    )
+    assert(not err2, "Expected dual-JSON same-id mod (Paperback) to install, got: " .. tostring(err2))
+    vfiles["bcoop-mod-center/pending"] = nil
+
+    -- 3. Non-alphanumeric Steamodded mod ID with spaces + dot (`FNAF Balatro`)
+    local err3 = install_zip(
+        { full_name = "YUORKI-Fazbears", owner = "YUORKI", name = "Fazbears" },
+        { version_number = "1.0.0", file_size = 1024, dependencies = {} },
+        {
+            ["manifest.json"] = '{"id":"FNAF Balatro","main_file":"core.lua"}',
+            ["core.lua"] = "return {}",
+        }
+    )
+    assert(not err3, "Expected space in manifest id to install, got: " .. tostring(err3))
+    vfiles["bcoop-mod-center/pending"] = nil
+
+    -- 4. Legacy --- STEAMODDED HEADER mod without JSON manifest
+    local err4 = install_zip(
+        { full_name = "Mikadoe-MikasMod", owner = "Mikadoe", name = "MikasMod" },
+        { version_number = "1.2.0", file_size = 1024, dependencies = {} },
+        {
+            ["MikasMod/MikasMod.lua"] = "--- STEAMODDED HEADER\r\n--- MOD_NAME: Mika\r\n--- MOD_ID: MikasMod\r\n--- MOD_AUTHOR: [Mikadoe]\r\n--- MOD_DESCRIPTION: Legacy mod\r\n--- DEPENDENCIES: [Steamodded>=1.0.0]\r\nreturn {}",
+        }
+    )
+    assert(not err4, "Expected legacy header mod to install, got: " .. tostring(err4))
+    vfiles["bcoop-mod-center/pending"] = nil
+
+    -- 5. Lovely-only mod (lovely/patch.toml) maps to Steamodded lovely-compat id
+    local err5 = install_zip(
+        { full_name = "MathIsFun0-Ankh", owner = "MathIsFun0", name = "Ankh" },
+        { version_number = "1.0.0", file_size = 1024, dependencies = {} },
+        {
+            ["lovely/patch.toml"] = "[manifest]\nversion = \"1.0.0\"",
+        }
+    )
+    assert(not err5, "Expected lovely-only mod to install, got: " .. tostring(err5))
+    local ankh_meta = json_decode(vfiles["Mods/bcoop_MathIsFun0-Ankh/.bcoop-package"])
+    assert(ankh_meta.id == "lovely-compat-bcoop_MathIsFun0-Ankh")
+    vfiles["bcoop-mod-center/pending"] = nil
+
+    -- 6. Wildcard version constraint (`26.1002.*`) + disabled dependency blocker
+    local err6 = install_zip(
+        { full_name = "AIJTeam-All_in_Jest", owner = "AIJTeam", name = "All_in_Jest" },
+        { version_number = "1.0.0", file_size = 1024, dependencies = {} },
+        {
+            ["AIJ.json"] = '{"id":"AllInJest","main_file":"main.lua","dependencies":["Steamodded (>=26.1002.*)"]}',
+            ["main.lua"] = "return {}",
+        }
+    )
+    assert(err6 == "Requires Steamodded (>=26.1002.*)", "Expected wildcard failure, got: " .. tostring(err6))
+
+    blacklist["bcoop_BakersDozenBagels-Bakery"] = true
+    local blocker = M2.install_blocker(
+        { full_name = "Author-Addon", owner = "Author", name = "Addon" },
+        { version_number = "1.0.0", file_size = 1024, dependencies = { "BakersDozenBagels-Bakery-1.0.0" } }
+    )
+    assert(blocker == "Requires BakersDozenBagels-Bakery-1.0.0", "Expected blacklisted dependency to block, got: " .. tostring(blocker))
+
+    -- 7. Crash-recovery notice displays once and removes bcoop-mod-center/recovered
+    vfiles["bcoop-mod-center/recovered"] = "1"
+    M2.busy, M2.status, M2.open = false, nil, false
+    M2.show()
+    assert(vfiles["bcoop-mod-center/recovered"] == nil, "Expected recovered marker to be consumed")
+    assert(text_on_screen("上次启动未完成，已恢复之前的 Mod 状态。"))
+    G.FUNCS.coop_mod_tab({ config = { ref_table = { value = "installed" } } })
+    assert(not text_on_screen("上次启动未完成，已恢复之前的 Mod 状态。"))
+    os.rename = orig_rename
+    print("PASS: mod center supports subpaths, dual manifests, spaced IDs, legacy headers, lovely mods, wildcards, and one-shot recovery")
+end

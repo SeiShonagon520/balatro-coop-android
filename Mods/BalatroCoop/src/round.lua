@@ -44,7 +44,7 @@ return function(C)
             return
         end
 
-        local signature = tostring(resets.ante) .. "|" .. tostring(blind_key)
+        local signature = tostring(resets.ante) .. "|" .. tostring(G.GAME.round or 0) .. "|" .. tostring(blind_key)
         if C.state.game.last_host_blind_signature ~= signature then
             C.state.game.last_host_blind_signature = signature
             C.send_message("START_BLIND|" .. tostring(blind_key) .. "|" .. tostring(target))

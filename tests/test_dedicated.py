@@ -443,6 +443,52 @@ class DedicatedRoomTests(unittest.IsolatedAsyncioTestCase):
         await self.read(p1[0], "ACTION_COMMIT|BLIND|2|Boss|bl_wheel|SELECT")
         await self.read(p2[0], "ACTION_COMMIT|BLIND|2|Boss|bl_wheel|SELECT")
 
+    async def test_authenticated_rejoin_evicts_occupied_half_open_slot_without_peer_left(self):
+        p1, p2, run_id = await self.start_run("HALFOPEN")
+        # Keep p2 socket open to simulate a half-open ghost connection on mobile network drop.
+        bad_reader, bad_writer = await asyncio.open_connection(*self.address)
+        self.writers.append(bad_writer)
+        await self.read(bad_reader, "WELCOME|0")
+        await self.send(bad_writer, f"COOP_HELLO|{PROTOCOL_VERSION}|{MOD_VERSION}||{run_id}|2|wrong-key||-")
+        await self.read(bad_reader, "ROOM_ERROR|ROOM_FULL")
+        self.assertEqual(len(self.room.clients), 2)
+
+        new_p2 = await self.join((run_id, "2", p2[3]))
+        await self.read(new_p2[0], "REJOIN_STATE|")
+        self.assertEqual(await p2[0].readline(), b"")
+
+        await self.send(p1[1], "COOP_PING|after_takeover")
+        while True:
+            line = (await asyncio.wait_for(p1[0].readline(), 2)).decode().rstrip()
+            self.assertFalse(line.startswith("PEER_LEFT|"), f"Unexpected PEER_LEFT: {line}")
+            if line == "COOP_PONG|after_takeover":
+                break
+        await self.send(new_p2[1], "COOP_PING|new_p2_alive")
+        await self.read(new_p2[0], "COOP_PONG|new_p2_alive")
+
+    async def test_market_open_and_stock_reject_malformed_or_invalid_center(self):
+        p1, p2, _ = await self.start_run("MKTCHECK")
+        self.room.round = 1
+        bad_stock = codec_encode({1: {"group": "cards", "save": {"save_fields": {"center": "j_bad-key!"}, "ability": {}, "cost": 4}}})
+        await self.send(p1[1], f"MARKET_OPEN|1|{bad_stock}")
+        await self.read(p1[0], "MARKET_ERROR|Invalid or oversized stock")
+        self.assertIsNone(self.room.market)
+
+        good_stock = codec_encode({1: {"group": "cards", "save": {"save_fields": {"center": "j_joker"}, "ability": {}, "cost": 4}}})
+        await self.send(p1[1], f"MARKET_OPEN|1|{good_stock}")
+        await self.read(p2[0], "MARKET_STATE|1.1|1|")
+        await self.send(p1[1], "MARKET_PRESENCE|1.1|1")
+        await self.send(p2[1], "MARKET_PRESENCE|1.1|1")
+        await self.send(p1[1], "MARKET_REQUEST|1.1|1|BUY|1|4")
+        await self.read(p1[0], "MARKET_PREPARE|1.1|1")
+        await self.send(p1[1], "MARKET_VOTE|1.1|1|YES")
+        await self.send(p2[1], "MARKET_VOTE|1.1|1|YES")
+        await self.read(p1[0], "MARKET_COMMIT|1.1|1")
+        await self.send(p1[1], f"MARKET_STOCK|1.1|1|{bad_stock}")
+        await self.send(p1[1], "COOP_PING|stock_check")
+        await self.read(p1[0], "COOP_PONG|stock_check")
+        self.assertIsNotNone(self.room.market["tx"])
+
 
 if __name__ == "__main__":
     unittest.main()

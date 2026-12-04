@@ -35,19 +35,23 @@ return function(C)
         room.outgoing = ""
         room.recv_partial = ""
         room.handshake_deadline = nil
+        room.silent_connect = nil
     end
-    function C.finish_connect(tcp)
+    function C.finish_connect(tcp, silent)
         local room = C.state.room
         pcall(tcp.setoption, tcp, "tcp-nodelay", true)
         room.connecting = nil
         room.tcp = tcp
         room.outgoing = ""
         room.recv_partial = ""
+        room.silent_connect = silent or nil
         local t = love.timer.getTime()
         room.last_rx_time = t
         room.last_ping_time = t
         room.handshake_deadline = t + 8
-        room.lobby.status = C.tr and C.tr("Connected. Checking versions...") or "Connected. Checking versions..."
+        if not silent then
+            room.lobby.status = C.tr and C.tr("Connected. Checking versions...") or "Connected. Checking versions..."
+        end
     end
     function C.start_auto_reconnect()
         local room = C.state.room
@@ -129,26 +133,35 @@ return function(C)
             if writable and #writable > 0 then
                 local connected = pending.tcp:getpeername()
                 if connected then
-                    C.finish_connect(pending.tcp)
+                    C.finish_connect(pending.tcp, pending.silent)
                 else
                     local ok, reason = pending.tcp:connect(pending.ip, pending.port or C.runtime.port)
                     if ok or reason == "already connected" then
-                        C.finish_connect(pending.tcp)
+                        C.finish_connect(pending.tcp, pending.silent)
                     else
                         C.disconnect_transport()
-                        C.connection_error(C.classify_network_error(reason), reason)
+                        if not pending.silent then
+                            C.connection_error(C.classify_network_error(reason), reason)
+                        end
                     end
                 end
             elseif err and err ~= "timeout" then
                 C.disconnect_transport()
-                C.connection_error("NETWORK_ERROR", err)
+                if not pending.silent then
+                    C.connection_error("NETWORK_ERROR", err)
+                end
             elseif love.timer.getTime() > pending.deadline then
                 C.disconnect_transport()
-                C.connection_error("TIMEOUT")
+                if not pending.silent then
+                    C.connection_error("TIMEOUT")
+                end
             end
         elseif room.handshake_deadline and love.timer.getTime() > room.handshake_deadline then
+            local silent = room.silent_connect
             C.disconnect_transport()
-            C.connection_error("TIMEOUT", "Handshake deadline exceeded")
+            if not silent then
+                C.connection_error("TIMEOUT", "Handshake deadline exceeded")
+            end
         end
     end
     function C.send_message(message)

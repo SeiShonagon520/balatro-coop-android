@@ -618,9 +618,6 @@ return function(C)
                 incoming:close()
             else
                 self.clients[id] = { sock = incoming, input = "", out = "WELCOME|" .. id .. "\n" }
-                if not self.started then
-                    self:snapshot()
-                end
             end
         end
         for id, c in pairs(self.clients) do
@@ -642,7 +639,7 @@ return function(C)
                     break
                 end
             end
-            if #c.out > 0 then
+            if not disconnected and #c.out > 0 then
                 local n, err, last = c.sock:send(c.out)
                 c.out = c.out:sub((n or last or 0) + 1)
                 if err == "closed" then

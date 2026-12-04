@@ -10,30 +10,94 @@ return function(C)
     local retired = {}
 
     local function valid_key(key)
-        return type(key) == "string" and #key <= 100 and key:match("^[%w_%-]+$")
+        return type(key) == "string" and #key <= 100 and key:match("^[%w_%-]+$") ~= nil
+    end
+
+    local function valid_mod_id(id)
+        return type(id) == "string" and #id > 0 and #id <= 100 and not id:find("%c") and not id:match("^%s*$")
+    end
+
+    local function safe_main_file(path)
+        if type(path) ~= "string" or #path == 0 or #path >= 180 or path:find("[%c\\:]") then return nil end
+        local clean = path:gsub("^%./", "")
+        if clean:sub(1, 1) == "/" or clean:find("//", 1, true) or not clean:match("%.lua$") then return nil end
+        for seg in clean:gmatch("[^/]+") do
+            if seg == "." or seg == ".." or seg:match("[%. ]$") then return nil end
+        end
+        return clean
+    end
+
+    local function trim(s)
+        return type(s) == "string" and s:match("^%s*(.-)%s*$") or ""
     end
 
     local function decode(text)
-        if not text then return end
+        if type(text) ~= "string" then return end
+        if text:sub(1, 3) == "\239\187\191" then text = text:sub(4) end
         local ok, data = pcall(JSON.decode, text)
         return ok and type(data) == "table" and data or nil
     end
 
-    local function at_least(actual, minimum)
-        if tostring(actual) == tostring(minimum) then return true end
-        local function parts(s)
-            local a, b, rest = tostring(s):match("^%s*[vV]?(%d+)%.(%d+)(.*)$")
-            if not a then return end
-            local c = rest:match("^%.(%d+)")
-            if not c and rest:sub(1, 1) == "." then return end
-            return tonumber(a), tonumber(b), tonumber(c) or 0
+    local function parse_ver(s)
+        s = tostring(s or ""):match("^%s*[vV]?(.-)%s*$")
+        local major, minor_dot, minor, patch_dot, patch, rev =
+            s:match("^(%d+)(%.?([%d%*]*))(%.?([%d%*]*))(.*)$")
+        if not major then return nil end
+        if (minor_dot ~= "" and minor == "") or (patch_dot ~= "" and patch == "") then return nil end
+        return {
+            major = tonumber(major),
+            minor = minor:find("*", 1, true) and -2 or tonumber(minor) or 0,
+            patch = patch:find("*", 1, true) and -2 or tonumber(patch) or 0,
+            rev = rev or "",
+            beta = rev and rev:sub(1, 1) == "~" and -1 or 0,
+        }
+    end
+
+    local function ver_eq(a, b)
+        local minor_wild = a.minor == -2 or b.minor == -2
+        local patch_wild = a.patch == -2 or b.patch == -2
+        local beta_wild = a.rev == "~" or b.rev == "~"
+        return a.major == b.major
+            and (a.minor == b.minor or minor_wild)
+            and (a.patch == b.patch or minor_wild or patch_wild)
+            and (a.rev == b.rev or minor_wild or patch_wild or beta_wild)
+            and (beta_wild or a.beta == b.beta)
+    end
+
+    local function norm_lt(v)
+        return {
+            major = v.major + (v.minor == -2 and 1 or 0),
+            minor = v.minor == -2 and 0 or (v.minor + (v.patch == -2 and 1 or 0)),
+            patch = v.patch == -2 and 0 or v.patch,
+            beta = v.beta,
+            rev = v.rev,
+        }
+    end
+
+    local function ver_lt(a, b)
+        a, b = norm_lt(a), norm_lt(b)
+        if a.major ~= b.major then return a.major < b.major end
+        if a.minor ~= b.minor then return a.minor < b.minor end
+        if a.patch ~= b.patch then return a.patch < b.patch end
+        if a.beta ~= b.beta then return a.beta < b.beta end
+        return a.rev < b.rev
+    end
+
+    local function match_op(op, actual, minimum)
+        local a, b = parse_ver(actual), parse_ver(minimum)
+        if not a or not b then
+            return (op == "==" or op == ">=" or op == "<=") and tostring(actual) == tostring(minimum) or false
         end
-        local a, b, c = parts(actual)
-        local x, y, z = parts(minimum)
-        if not a or not x then return false end
-        if a ~= x then return a > x end
-        if b ~= y then return b > y end
-        return c >= z
+        if op == "==" then return ver_eq(a, b) end
+        if op == ">=" then return ver_eq(a, b) or ver_lt(b, a) end
+        if op == "<=" then return ver_eq(a, b) or ver_lt(a, b) end
+        if op == ">" or op == ">>" then return not ver_eq(a, b) and ver_lt(b, a) end
+        if op == "<" or op == "<<" then return not ver_eq(a, b) and ver_lt(a, b) end
+        return false
+    end
+
+    local function at_least(actual, minimum)
+        return match_op(">=", actual, minimum)
     end
 
     local function android_http(url, limit, callback, archive)
@@ -64,7 +128,11 @@ return function(C)
                 local function request(range)
                     local headers = { ["User-Agent"] = "BalatroCoop-ModCenter/0.4", ["Accept-Encoding"] = "identity" }
                     if range then headers.Range = range end
-                    return https.request(url, {headers = headers, timeout = 45})
+                    local status, body, response = https.request(url, {headers = headers, timeout = 45})
+                    if status == 0 or status == 408 or (status and status >= 500) then
+                        status, body, response = https.request(url, {headers = headers, timeout = 45})
+                    end
+                    return status, body, response
                 end
                 if not destination then
                     local status, body = request()
@@ -73,15 +141,12 @@ return function(C)
                 end
 
                 file = assert(love.filesystem.newFile(destination, "w"))
-                local chunk_size = 4 * 1024 * 1024
+                local chunk_size = 2 * 1024 * 1024
                 local received, total = 0, nil
                 repeat
                     local last = received + chunk_size - 1
                     if total then last = math.min(last, total - 1) end
                     local status, body, response = request("bytes=" .. received .. "-" .. last)
-                    if status == 0 or status == 408 or (status and status >= 500) then
-                        status, body, response = request("bytes=" .. received .. "-" .. last)
-                    end
                     if status == 200 and received > 0 then error("Package download was incomplete") end
                     if status ~= 206 and status ~= 200 then return { status = status or 0, body = body } end
                     assert(type(body) == "string" and #body > 0, "Package download was incomplete")
@@ -241,8 +306,16 @@ return function(C)
                         meta.in_mods = parent == "Mods"
                         meta.state = meta.in_mods and (native_disabled(key) and "disabled" or "enabled")
                             or parent == root .. "/disabled" and "disabled" or "removed"
-                        local loaded = SMODS.Mods[meta.id]
-                        meta.loaded = loaded and loaded.can_load and not loaded.disabled or false
+                        local ids = type(meta.ids) == "table" and #meta.ids > 0 and meta.ids or { meta.id }
+                        local is_loaded = false
+                        for _, id in ipairs(ids) do
+                            local loaded = SMODS.Mods[id]
+                            if loaded and loaded.can_load and not loaded.disabled then
+                                is_loaded = true
+                                break
+                            end
+                        end
+                        meta.loaded = is_loaded
                         installed[#installed + 1] = meta
                     end
                 end
@@ -279,8 +352,8 @@ return function(C)
             elseif name == "Thunderstore-lovely" then
                 local ok, lovely = pcall(require, "lovely")
                 actual = ok and lovely.version
-            else
-                local meta = name and package_meta(paths.active(name))
+            elseif name then
+                local meta = not native_disabled(name) and package_meta(paths.active(name))
                 actual = meta and meta.version
             end
             if not ver or not actual or not at_least(actual, ver) then
@@ -289,77 +362,217 @@ return function(C)
         end
     end
 
-    local function constraints(meta, target)
+    local function constraint_ops(item, id_len)
+        local ops = {}
+        for expr in item:gmatch("%((.-)%)") do
+            local op, ver = expr:match("^%s*([><=][><=]?)%s*(.-)%s*$")
+            if op and ver ~= "" then ops[#ops + 1] = { op = op, ver = ver } end
+        end
+        if #ops == 0 and #item > id_len then
+            for op, ver in item:sub(id_len + 1):gmatch("([><=][><=]?)%s*([^%s,<>=]+)") do
+                ops[#ops + 1] = { op = op, ver = ver }
+            end
+        end
+        return ops
+    end
+
+    local function matches_ops(actual, ops)
+        if not actual then return false end
+        for _, rule in ipairs(ops) do
+            if not match_op(rule.op, actual, rule.ver) then return false end
+        end
+        return true
+    end
+
+    local function constraints(meta, existing_ids)
         local ok, lovely = pcall(require, "lovely")
         local versions = { Steamodded = SMODS.version, Lovely = ok and lovely.version, Balatro = G.VERSION }
         for _, dependency in ipairs(meta.dependencies or {}) do
-            for item in dependency:gmatch("[^|]+") do
-                local id = item:match("^([%w_%-]+)")
-                local installed = id and SMODS.Mods[id]
-                local actual = versions[id] or installed and installed.can_load and installed.version
-                if not actual then return "Requires " .. dependency end
-                for op, version in item:gmatch("%(([><=][<=]?)([^%)]+)%)") do
-                    local upper = at_least(actual, version)
-                    local lower = at_least(version, actual)
-                    local match = op == ">=" and upper or op == "<=" and lower or op == "==" and upper and lower
-                        or (op == ">" or op == ">>") and upper and not lower
-                        or (op == "<" or op == "<<") and lower and not upper
-                    if not match then return "Requires " .. dependency end
+            if type(dependency) == "string" and trim(dependency) ~= "" then
+                local satisfied = false
+                for item in (dependency .. "|"):gmatch("(.-)|") do
+                    local part = trim(item)
+                    local raw_id = part:match("^([^(<>=]+)")
+                    local id = trim(raw_id or "")
+                    if id ~= "" then
+                        local ops = constraint_ops(part, #(raw_id or ""))
+                        local installed = SMODS.Mods[id]
+                        local direct = versions[id] or installed and installed.can_load and not installed.disabled and (installed.version or "0.0.0")
+                        if matches_ops(direct, ops) then
+                            satisfied = true
+                            break
+                        end
+                        for _, provided in ipairs(SMODS.provided_mods and SMODS.provided_mods[id] or {}) do
+                            if provided.mod and provided.mod.can_load and not provided.mod.disabled
+                                and matches_ops(provided.version or provided.mod.version or "0.0.0", ops)
+                            then
+                                satisfied = true
+                                break
+                            end
+                        end
+                        if satisfied then break end
+                    end
                 end
+                if not satisfied then return "Requires " .. dependency end
             end
         end
-        if meta.id ~= target then
-            local loaded = SMODS.Mods[meta.id]
-            if loaded then return "A copy of " .. meta.id .. " is already installed" end
+        local ignored = {}
+        if type(existing_ids) == "table" then
+            for _, id in ipairs(existing_ids) do ignored[id] = true end
+        elseif type(existing_ids) == "string" then
+            ignored[existing_ids] = true
+        end
+        for _, id in ipairs(type(meta.ids) == "table" and #meta.ids > 0 and meta.ids or { meta.id }) do
+            if id and not ignored[id] and SMODS.Mods[id] then
+                return "A copy of " .. id .. " is already installed"
+            end
         end
     end
 
-    local function inspect(mount)
-        local count, size, roots = 0, 0, {}
+    local function parse_legacy_header(content)
+        if type(content) ~= "string" then return nil end
+        if content:sub(1, 3) == "\239\187\191" then content = content:sub(4) end
+        content = content:gsub("\r\n", "\n") .. "\n"
+        if content:match("^(.-)\n") ~= "--- STEAMODDED HEADER" then return nil end
+        local name = content:match("%-%-%- MOD_NAME: ([^\n]+)\n")
+        local id = content:match("%-%-%- MOD_ID: ([^ \n]+)\n")
+        local author = content:match("%-%-%- MOD_AUTHOR: %[(.-)%]\n")
+        local description = content:match("%-%-%- MOD_DESCRIPTION: (.-)\n")
+        if not name or not valid_mod_id(id) or not author or not description then return nil end
+        local deps = {}
+        local raw = content:match("%-%-%- DEPENDENCIES: %[(.-)%]\n")
+            or content:match("%-%-%- DEPENDS: %[(.-)%]\n")
+            or content:match("%-%-%- DEPS: %[(.-)%]\n")
+        for dep in (raw or ""):gmatch("[^,]+") do
+            local clean = trim(dep)
+            if clean ~= "" then deps[#deps + 1] = clean end
+        end
+        return { id = id, name = trim(name), dependencies = deps }
+    end
+
+    local function inspect(mount, pkg_key)
+        local count, size = 0, 0
+        local json_by_dir, json_dirs = {}, {}
+        local legacy_by_dir, legacy_dirs = {}, {}
+        local lovely_dirs, lovely_list = {}, {}
         local native = { dll = true, exe = true, so = true, dylib = true, bat = true, ps1 = true, sh = true, apk = true }
-        local function walk(path, depth)
+        local function add_dir(map, order, dir, value)
+            if not map[dir] then
+                map[dir] = {}
+                order[#order + 1] = dir
+            end
+            map[dir][#map[dir] + 1] = value
+        end
+        local function walk(path, depth, parent_name, parent_dir)
             assert(depth < 14, "ZIP folder depth exceeded")
             for _, name in ipairs(fs.getDirectoryItems(path)) do
-                assert(name ~= "." and name ~= ".." and #name < 160 and not name:find("[/\\:%c]") and not name:match("^%.bcoop") and not name:match("[%. ]$"), "Unsafe ZIP path")
-                count = count + 1
-                assert(count <= 10000, "ZIP has too many entries")
-                local full = path .. "/" .. name
-                local item = assert(fs.getInfo(full))
-                if item.type == "directory" then
-                    walk(full, depth + 1)
-                else
-                    local ext = (name:match("%.([^.]+)$") or ""):lower()
-                    assert(item.type == "file" and not native[ext], "ZIP includes unsupported executable files")
-                    size = size + item.size
-                    assert(size <= 320 * 1024 * 1024, "ZIP expands beyond the size limit")
-                    if ext == "json" and item.size < 128 * 1024 then
-                        local data = decode(fs.read(full))
-                        if data and valid_key(data.id) and type(data.main_file) == "string"
-                            and data.main_file:match("^[%w_%-]+%.lua$") and fs.getInfo(path .. "/" .. data.main_file, "file")
-                        then roots[#roots + 1] = { path = path, meta = data } end
+                if name ~= "__MACOSX" and name ~= ".git" then
+                    assert(name ~= "." and name ~= ".." and #name < 160 and not name:find("[/\\:%c]") and not name:match("^%.bcoop") and not name:match("[%. ]$"), "Unsafe ZIP path")
+                    count = count + 1
+                    assert(count <= 10000, "ZIP has too many entries")
+                    local full = path .. "/" .. name
+                    local item = assert(fs.getInfo(full))
+                    if item.type == "directory" then
+                        walk(full, depth + 1, name, path)
+                    else
+                        local ext = (name:match("%.([^.]+)$") or ""):lower()
+                        assert(item.type == "file" and not native[ext], "ZIP includes unsupported executable files")
+                        size = size + item.size
+                        assert(size <= 320 * 1024 * 1024, "ZIP expands beyond the size limit")
+                        if ext == "json" and item.size < 128 * 1024 then
+                            local data = decode(fs.read(full))
+                            local main_file = data and safe_main_file(data.main_file)
+                            if data and valid_mod_id(data.id) and main_file and fs.getInfo(path .. "/" .. main_file, "file") then
+                                add_dir(json_by_dir, json_dirs, path, { file = name, meta = data })
+                            end
+                        elseif ext == "lua" and item.size < 256 * 1024 then
+                            local legacy = parse_legacy_header(fs.read(full))
+                            if legacy then add_dir(legacy_by_dir, legacy_dirs, path, legacy) end
+                        elseif name:lower() == "lovely.toml" then
+                            if not lovely_dirs[path] then
+                                lovely_dirs[path] = true
+                                lovely_list[#lovely_list + 1] = path
+                            end
+                        elseif parent_name == "lovely" and ext == "toml" and parent_dir then
+                            if not lovely_dirs[parent_dir] then
+                                lovely_dirs[parent_dir] = true
+                                lovely_list[#lovely_list + 1] = parent_dir
+                            end
+                        end
                     end
                 end
             end
         end
         walk(mount, 0)
-        assert(#roots == 1, "ZIP must contain one Steamodded Mod with a JSON manifest")
-        return roots[1]
+        if #json_dirs == 1 then
+            local dir = json_dirs[1]
+            local by_id, order = {}, {}
+            for _, item in ipairs(json_by_dir[dir]) do
+                local id = item.meta.id
+                local prev = by_id[id]
+                if not prev then
+                    by_id[id] = item
+                    order[#order + 1] = id
+                elseif prev.file == "metadata.json" and item.file ~= "metadata.json" then
+                    by_id[id] = item
+                elseif not (type(prev.meta.dependencies) == "table" and #prev.meta.dependencies > 0)
+                    and type(item.meta.dependencies) == "table" and #item.meta.dependencies > 0
+                then
+                    by_id[id] = item
+                end
+            end
+            local ids, deps = {}, {}
+            local primary = by_id[order[1]].meta
+            for _, id in ipairs(order) do
+                ids[#ids + 1] = id
+                for _, dep in ipairs(by_id[id].meta.dependencies or {}) do deps[#deps + 1] = dep end
+            end
+            return {
+                path = dir,
+                meta = { id = primary.id, ids = ids, dependencies = deps },
+            }
+        end
+        if #json_dirs == 0 and #legacy_dirs == 1 then
+            local dir = legacy_dirs[1]
+            local ids, seen, deps = {}, {}, {}
+            for _, item in ipairs(legacy_by_dir[dir]) do
+                if not seen[item.id] then
+                    seen[item.id] = true
+                    ids[#ids + 1] = item.id
+                end
+                for _, dep in ipairs(item.dependencies or {}) do deps[#deps + 1] = dep end
+            end
+            return {
+                path = dir,
+                meta = { id = ids[1], ids = ids, dependencies = deps },
+            }
+        end
+        if #json_dirs == 0 and #legacy_dirs == 0 and #lovely_list == 1 then
+            local id = "lovely-compat-" .. (pkg_key and ("bcoop_" .. pkg_key) or "mod")
+            return {
+                path = lovely_list[1],
+                meta = { id = id, ids = { id }, dependencies = {}, lovely_only = true },
+            }
+        end
+        error("ZIP must contain one Steamodded or Lovely Mod")
     end
 
     local function copy_tree(src, dst)
         assert(fs.createDirectory(dst))
         for _, name in ipairs(fs.getDirectoryItems(src)) do
-            local from, to = src .. "/" .. name, dst .. "/" .. name
-            if fs.getInfo(from, "directory") then copy_tree(from, to)
-            else assert(fs.write(to, assert(fs.read(from)))) end
+            if name ~= "__MACOSX" and name ~= ".git" then
+                local from, to = src .. "/" .. name, dst .. "/" .. name
+                if fs.getInfo(from, "directory") then copy_tree(from, to)
+                else assert(fs.write(to, assert(fs.read(from)))) end
+            end
         end
     end
 
     function M.install_blocker(pkg, version)
         local need, available = dependencies(version.dependencies)
         if need then return need, available end
-        if not valid_key(pkg.full_name) or type(pkg.owner) ~= "string" or not pkg.owner:match("^[%w_]+$")
-            or type(pkg.name) ~= "string" or not pkg.name:match("^[%w_]+$")
+        if not valid_key(pkg.full_name) or type(pkg.owner) ~= "string" or not pkg.owner:match("^[%w_%-]+$")
+            or type(pkg.name) ~= "string" or not pkg.name:match("^[%w_%-]+$")
             or type(version.version_number) ~= "string" or not version.version_number:match("^%d+%.%d+%.%d+$")
             or type(version.file_size) ~= "number"
         then return "Unsupported package" end
@@ -394,15 +607,17 @@ return function(C)
                 paths.clear(staged)
                 if body then assert(fs.write(zip, body), "Cannot write downloaded Mod") end
                 assert(fs.mount(zip, mount, false), "Invalid ZIP archive")
-                local found = inspect(mount)
-                assert(found.meta.id ~= "BalatroCoop" and found.meta.id ~= "Steamodded" and found.meta.id ~= "Lovely", "Built-in Mod is protected")
+                local found = inspect(mount, key)
+                for _, id in ipairs(found.meta.ids or { found.meta.id }) do
+                    assert(id ~= "BalatroCoop" and id ~= "Steamodded" and id ~= "Lovely", "Built-in Mod is protected")
+                end
                 local existing = package_meta(active) or package_meta(disabled)
-                local problem = constraints(found.meta, existing and existing.id)
+                local problem = constraints(found.meta, existing and (existing.ids or existing.id))
                 assert(not problem, problem)
                 copy_tree(found.path, staged)
                 assert(fs.write(staged .. "/.bcoop-package", JSON.encode({
-                    key = key, id = found.meta.id, name = pkg.name, version = version.version_number,
-                    dependencies = version.dependencies, runtime = found.meta.dependencies,
+                    key = key, id = found.meta.id, ids = found.meta.ids, name = pkg.name, version = version.version_number,
+                    dependencies = version.dependencies, runtime = found.meta.dependencies, lovely_only = found.meta.lovely_only,
                     fingerprint = love.data.encode("string", "hex", love.data.hash("sha256", body or assert(fs.newFileData(zip)))),
                 })))
                 if not fs.getInfo(active) and fs.getInfo(disabled, "directory") then
@@ -463,12 +678,17 @@ return function(C)
             paths.prepare()
             if action == "enable" then
                 local problem = dependencies(installed.dependencies)
-                    or constraints({ id = installed.id, dependencies = installed.runtime }, meta.in_mods and installed.id or nil)
+                    or constraints({ id = installed.id, ids = installed.ids, dependencies = installed.runtime },
+                        meta.in_mods and (installed.ids or installed.id) or nil)
                 assert(not problem, problem)
                 assert(meta.in_mods or not fs.getInfo(active), "Enabled Mod already exists")
                 paths.arm(key, "d")
                 if not meta.in_mods then assert(paths.move(from, active)) end
-                native_toggle(key, installed, true)
+                local ok_toggle, toggle_err = pcall(native_toggle, key, installed, true)
+                if not ok_toggle then
+                    if not meta.in_mods then paths.move(active, from) end
+                    error(toggle_err, 0)
+                end
             elseif action == "disable" then
                 native_toggle(key, installed, false)
                 paths.arm(key, "n")
@@ -478,9 +698,13 @@ return function(C)
                 paths.arm(key, "n")
             elseif action == "restore" then
                 assert(not fs.getInfo(active) and not fs.getInfo(disabled), "A copy of the Mod already exists")
-                native_toggle(key, installed, false)
-                assert(paths.move(from, active))
                 paths.arm(key, "n")
+                assert(paths.move(from, active))
+                local ok_toggle, toggle_err = pcall(native_toggle, key, installed, false)
+                if not ok_toggle then
+                    paths.move(active, from)
+                    error(toggle_err, 0)
+                end
             elseif action == "rollback" then
                 assert(package_meta(backup), "No backup available")
                 paths.arm(key, "a")

@@ -39,9 +39,37 @@ return function(C)
 
         return result
     end
+    local release_badge_box
+    local release_badge_pressed
+    local same_frame_badge_release
+
+    local function in_release_badge(x, y, extra_pad)
+        local box = release_badge_box
+        if not box or not x or not y or G.STATE ~= G.STATES.MENU or not G.MAIN_MENU_UI or G.screenwipe or G.OVERLAY_MENU then
+            return false
+        end
+        local hit_pad = extra_pad or 0
+        return x >= box.x - hit_pad and x <= box.x + box.w + hit_pad
+            and y >= box.y - hit_pad and y <= box.y + box.h + hit_pad
+    end
+
+    local function trigger_release_badge()
+        if play_sound then
+            pcall(play_sound, "button", 1, 0.35)
+        end
+        if C.open_github_repo then
+            return C.open_github_repo()
+        end
+        return false
+    end
+
     local native_update = Game.update
 
     function Game:update(dt)
+        same_frame_badge_release = nil
+        if G.STATE ~= G.STATES.MENU or not G.MAIN_MENU_UI or G.screenwipe or G.OVERLAY_MENU then
+            release_badge_pressed = nil
+        end
         C.update_lobby_network()
         C.install_action_hooks()
         C.poll_network()
@@ -164,28 +192,45 @@ return function(C)
     end
     local function draw_release_credit()
         if G.STATE ~= G.STATES.MENU or not G.MAIN_MENU_UI or G.screenwipe or G.OVERLAY_MENU then
+            release_badge_box = nil
             return
         end
         local font = G.FONTS and G.FONTS[2] and G.FONTS[2].FONT
-        if not font then return end
+        if not font then
+            release_badge_box = nil
+            return
+        end
 
         local lg = love.graphics
         local width, height = lg.getDimensions()
         local credit = C.is_zh() and "安卓移植：诺子小姐" or "Android port: 诺子小姐"
-        local label = "BalatroCoop v" .. C.MOD_VERSION .. "  ·  " .. credit
+        local label = "BalatroCoop v" .. C.MOD_VERSION .. "  ·  " .. credit .. "  ·  GitHub"
         local scale = math.max(10, math.floor(height * 0.024)) / font:getHeight()
         local pad = math.max(5, math.floor(height * 0.009))
-        local x = width - math.floor(height * 0.11) - font:getWidth(label) * scale
+        local text_w = font:getWidth(label) * scale
+        local text_h = font:getHeight() * scale
+        local x = width - math.floor(height * 0.11) - text_w
         local y = math.floor(height * 0.112)
+        local bx, by, bw, bh = x - pad, y - pad, text_w + 2 * pad, text_h + 2 * pad
+        release_badge_box = { x = bx, y = by, w = bw, h = bh }
+
+        local is_touch = G.CONTROLLER and G.CONTROLLER.HID and G.CONTROLLER.HID.touch
+        local hovered = release_badge_pressed ~= nil
+        if not hovered and not is_touch and love.mouse and love.mouse.getPosition then
+            local mx, my = love.mouse.getPosition()
+            hovered = in_release_badge(mx, my, 0)
+        end
 
         lg.push("all")
         lg.origin()
         lg.setShader()
         lg.setFont(font)
-        lg.setColor(0.06, 0.1, 0.13, 0.87)
-        lg.rectangle("fill", x - pad, y - pad, font:getWidth(label) * scale + 2 * pad,
-            font:getHeight() * scale + 2 * pad, pad, pad)
-        lg.setColor(1, 0.89, 0.69, 1)
+        lg.setColor(hovered and 0.11 or 0.06, hovered and 0.18 or 0.1, hovered and 0.24 or 0.13, hovered and 0.94 or 0.87)
+        lg.rectangle("fill", bx, by, bw, bh, pad, pad)
+        lg.setColor(0.45, 0.74, 0.98, hovered and 0.92 or 0.38)
+        lg.setLineWidth(1.5)
+        lg.rectangle("line", bx, by, bw, bh, pad, pad)
+        lg.setColor(1, hovered and 0.94 or 0.89, hovered and 0.78 or 0.69, 1)
         lg.print(label, x, y, 0, scale, scale)
         lg.pop()
     end
@@ -254,6 +299,16 @@ return function(C)
             local pressed, released, key, wheel =
                 love.mousepressed, love.mousereleased, love.keypressed, love.wheelmoved
             love.mousepressed = function(x, y, button, ...)
+                if button == 1 and in_release_badge(x, y, 6) then
+                    if same_frame_badge_release then
+                        same_frame_badge_release = nil
+                        release_badge_pressed = nil
+                        trigger_release_badge()
+                        return
+                    end
+                    release_badge_pressed = true
+                    return
+                end
                 if S.visible() and not G.OVERLAY_MENU then
                     S.click(x, y, button)
                     S.swallow_release = true
@@ -263,6 +318,17 @@ return function(C)
             end
             love.mousereleased = function(x, y, button, ...)
                 N.release_drag(x, y, button)
+                if release_badge_pressed and button == 1 then
+                    release_badge_pressed = nil
+                    if in_release_badge(x, y, 6) then
+                        trigger_release_badge()
+                    end
+                    return
+                end
+                if button == 1 and in_release_badge(x, y, 6) and not (G.CONTROLLER and G.CONTROLLER.is_cursor_down) then
+                    same_frame_badge_release = true
+                    return
+                end
                 if S.swallow_release then
                     S.swallow_release = nil
                     return
@@ -302,6 +368,10 @@ return function(C)
                     if room.auto_reconnect and room.auto_reconnect.active then
                         room.auto_reconnect.next_try = 0
                     elseif room.tcp and not room.room_server then
+                        local now = love.timer.getTime()
+                        if room.last_rx_time then
+                            room.last_rx_time = math.max(room.last_rx_time, now - 11)
+                        end
                         room.last_ping_time = 0
                         C.send_message("COOP_PING|resume")
                     end

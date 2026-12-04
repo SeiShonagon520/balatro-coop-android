@@ -75,13 +75,9 @@ return function(C)
         S.request_pending = nil
         S.hud = {}
         S.applied = {}
-        if C.state.room.tcp then
-            C.state.room.tcp:close()
-        end
         if C.state.room.room_server then
             C.state.room.room_server:close()
         end
-        C.state.room.tcp = nil
         C.state.room.room_server = nil
         C.state.room.player_id = nil
         C.state.room.server_protocol = nil
@@ -158,7 +154,7 @@ return function(C)
         if ok then
             C.finish_connect(tcp)
         elseif err == "timeout" or err == "Operation already in progress" or err == "Operation now in progress" then
-            C.state.room.connecting = { tcp = tcp, ip = ip, port = port, deadline = love.timer.getTime() + (silent and 4 or 8) }
+            C.state.room.connecting = { tcp = tcp, ip = ip, port = port, silent = silent, deadline = love.timer.getTime() + (silent and 4 or 8) }
             if not silent then
                 C.state.room.lobby.status = tr("Connecting to Host...")
             end
@@ -1040,11 +1036,15 @@ return function(C)
         end
         if k == "PEER_LEFT" then
             if C.state.room.session_ended or C.state.game.pending_shared_loss or G.STATE == G.STATES.GAME_OVER then return true end
-            l.status = tr("Other player disconnected. Leave room to restart.")
-            C.state.room.peer_disconnected = true
             if C.state.room.lobby_launched then
+                l.status = tr("Other player disconnected. Leave room to restart.")
+                C.state.room.peer_disconnected = true
                 G.SETTINGS.paused = true
                 C.show_lobby()
+            else
+                C.state.room.peer_disconnected = false
+                l.ready = { false, false }
+                C.state.ui.refresh_lobby = true
             end
             return true
         end
@@ -1093,7 +1093,7 @@ return function(C)
             l.stake = tonumber(p[2]) or 1
             l.decks = { p[3], p[4] }
             l.ready = { p[5] == "1", p[6] == "1" }
-            if p[7] == "1" and p[8] == "0" then
+            if p[8] == "0" then
                 C.state.room.peer_disconnected = false
             end
             l.difficulty = tr("Stake: " .. l.stake)

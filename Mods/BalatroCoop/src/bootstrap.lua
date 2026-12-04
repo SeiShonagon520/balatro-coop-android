@@ -2,6 +2,14 @@ return function(C)
     C.MOD_VERSION = SMODS.current_mod.version
     C.PROTOCOL_VERSION = "BCOOP_3"
     C.WIRE_VERSION = "0.3.0"
+    C.GITHUB_URL = "https://github.com/SeiShonagon520/balatro-coop-android"
+    function C.open_github_repo()
+        if love and love.system and love.system.openURL then
+            local ok, opened = pcall(love.system.openURL, C.GITHUB_URL)
+            return ok and opened ~= false
+        end
+        return false
+    end
     C.DEBUG = SMODS.current_mod.config and SMODS.current_mod.config.debug == true or false
     C.state = {
         room = {},
@@ -30,6 +38,12 @@ return function(C)
         if C.DEBUG then
             C.log.info(message)
         end
+    end
+    function C.log.warn(message)
+        print("[BalatroCoop " .. C.MOD_VERSION .. " WARN] " .. tostring(message))
+    end
+    function C.log.error(message)
+        print("[BalatroCoop " .. C.MOD_VERSION .. " ERROR] " .. tostring(message))
     end
     C.log.info("protocol " .. C.PROTOCOL_VERSION)
     C.state.room.server_protocol = nil

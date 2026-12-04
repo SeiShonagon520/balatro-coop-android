@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.7
+
+- Expand Android Mod Manager package compatibility: support nested `main_file` paths (e.g. `src/main.lua`), duplicate manifests with the same mod ID in one directory, non-alphanumeric mod IDs, legacy `--- STEAMODDED HEADER` `.lua` files, and Lovely-only (`lovely.toml` / `lovely/*.toml`) packages.
+- Align dependency constraint matching with Steamodded (`*` wildcards like `26.1002.*`, `|` alternatives, `>>`/`<<` operators, and `SMODS.provided_mods`), check native disabled dependencies, strip UTF-8 BOMs, skip `__MACOSX`/`.git` junk directories, retry transient catalog fetches, roll back failed enable/restore directory moves, and consume the one-shot crash recovery notice.
+- Fix missing `C.log.warn`/`C.log.error` helpers, include `G.GAME.round` in host blind signatures, fall back to `centers` atlas in opponent hand previews, preserve silent auto-reconnect status, grant a resume ping grace window after Android backgrounding, and avoid locking pre-game lobby slots on `PEER_LEFT`.
+- Harden LAN and dedicated servers: stop sending pre-verification lobby snapshots, evict stale half-open sockets on authenticated `REJOIN`, isolate client drain errors, validate `MARKET_OPEN`/`MARKET_STOCK` payloads, and clean stale bundled mod folders on Android APK upgrades.
+- Update the main-menu top-right version badge to v0.4.7 and make it clickable to open the GitHub repository page.
+
 ## 0.4.0
 
 - Add a Thunderstore Mod Manager for Android with search, version selection, installation, enable/disable, and recoverable deletion.

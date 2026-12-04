@@ -160,6 +160,16 @@ do
                 if zip_data then
                     assert(love.filesystem.write("__bundled_mods.zip", zip_data))
                     if love.filesystem.mount("__bundled_mods.zip", "__bundled_mods__") then
+                        local function rm_tree(target)
+                            local info = love.filesystem.getInfo(target)
+                            if not info then return end
+                            if info.type == "directory" then
+                                for _, item in ipairs(love.filesystem.getDirectoryItems(target)) do
+                                    rm_tree(target .. "/" .. item)
+                                end
+                            end
+                            love.filesystem.remove(target)
+                        end
                         local function copy_tree(src, dst)
                             assert(love.filesystem.createDirectory(dst))
                             for _, item in ipairs(love.filesystem.getDirectoryItems(src)) do
@@ -174,6 +184,8 @@ do
                                 end
                             end
                         end
+                        rm_tree("Mods/BalatroCoop")
+                        rm_tree("Mods/smods")
                         copy_tree("__bundled_mods__", "Mods")
                         love.filesystem.unmount("__bundled_mods.zip")
                     else

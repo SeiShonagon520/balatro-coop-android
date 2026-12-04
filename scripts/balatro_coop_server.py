@@ -45,6 +45,46 @@ def fmt_num(n: float) -> str:
     return f"{n:.17g}"
 
 
+def valid_tag_counts(counts: Any) -> bool:
+    if not isinstance(counts, dict) or len(counts) > 80:
+        return False
+    for key, val in counts.items():
+        if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_]+", key):
+            return False
+        if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val) or val < 0 or val > 160 or val % 1 != 0:
+            return False
+    return True
+
+
+def valid_stock(items: Any) -> bool:
+    if not isinstance(items, dict) or len(items) < 1 or len(items) > 24:
+        return False
+    for idx in range(1, len(items) + 1):
+        item = items.get(idx)
+        if not isinstance(item, dict) or item.get("group") not in ("cards", "voucher", "pack"):
+            return False
+        save = item.get("save")
+        if not isinstance(save, dict):
+            return False
+        fields = save.get("save_fields")
+        ability = save.get("ability")
+        cost = save.get("cost")
+        center = fields.get("center") if isinstance(fields, dict) else None
+        if (
+            not isinstance(fields, dict)
+            or not isinstance(ability, dict)
+            or not isinstance(center, str)
+            or not re.fullmatch(r"[A-Za-z0-9_]+", center)
+            or isinstance(cost, bool)
+            or not isinstance(cost, (int, float))
+            or not math.isfinite(cost)
+            or cost < 0
+            or cost > 1e12
+        ):
+            return False
+    return True
+
+
 # --- Exact port of BalatroCoop codec.lua (hex-encoded tagged binary) ---
 def codec_encode(value: Any) -> str:
     count = 0
@@ -209,6 +249,7 @@ class CoopRoom:
     def __init__(self, checkpoint_store: Optional[CheckpointStore] = None) -> None:
         self.checkpoint_store = checkpoint_store
         self.clients: Dict[int, ClientConn] = {}
+        self.pending_clients: set[ClientConn] = set()
         self.ban_until: Dict[str, float] = {}
         self.bad_strikes: Dict[str, int] = {}
         self.empty_since: Optional[float] = None
@@ -1007,7 +1048,9 @@ class CoopRoom:
                 return
             items = codec_decode(p[2])
             tags = codec_decode(p[3]) if len(p) >= 4 and p[3] else {}
-            if not isinstance(items, dict) or not isinstance(tags, dict):
+            if not valid_tag_counts(tags):
+                return
+            if not valid_stock(items):
                 self.send(slot, "MARKET_ERROR|Invalid or oversized stock")
                 return
             self.market_serial += 1
@@ -1128,7 +1171,7 @@ class CoopRoom:
         if k == "MARKET_STOCK" and slot == m.get("owner", 1) and t["phase"] == "commit" and len(p) >= 4:
             items = codec_decode(p[3])
             tags = codec_decode(p[4]) if len(p) >= 5 and p[4] else {}
-            if not isinstance(items, dict) or not isinstance(tags, dict):
+            if not valid_stock(items) or not valid_tag_counts(tags):
                 return
             t["stock"] = items
             t["tags"] = tags
@@ -1142,6 +1185,68 @@ class CoopRoom:
 
         if k == "MARKET_FAILED":
             self.finish_room("Shop transaction interrupted. Resume from the last shared checkpoint.")
+
+    def try_rejoin_takeover(self, conn: ClientConn, line: str) -> bool:
+        p = line.split("|")
+        if p[0] != "COOP_HELLO":
+            self.record_strike(conn.peer)
+            conn.closing = True
+            return False
+        if len(p) < 3 or p[1] != PROTOCOL_VERSION:
+            conn.send_line("ROOM_ERROR|PROTOCOL_MISMATCH")
+            conn.closing = True
+            return False
+        if p[2] != MOD_VERSION:
+            conn.send_line("ROOM_ERROR|VERSION_MISMATCH")
+            conn.closing = True
+            return False
+        profile = p[8] if len(p) > 8 else "-"
+        if profile != "-" and not re.fullmatch(r"[a-f0-9]{64}", profile):
+            conn.send_line("ROOM_ERROR|MOD_PROFILE_MISMATCH")
+            conn.closing = True
+            return False
+        if not self.started or self.ended or self.lost:
+            conn.send_line("ROOM_ENDED|This co-op room has ended.")
+            conn.closing = True
+            return False
+        if self.recoverable_checkpoint and len(p) >= 8 and p[7] in ("RECOVER:1", "RECOVER:2"):
+            key = f"{self.run_id}:{self.recoverable_checkpoint}"
+            if key in p[3][:400].split(",") and any(peer.verified for peer in self.clients.values()):
+                conn.send_line("ROOM_ERROR|Your partner is still in the run. Ask them to recover from the shared checkpoint.")
+                conn.closing = True
+                return False
+        requested = int(p[5]) if len(p) >= 7 and p[5] in ("1", "2") else None
+        if not requested or p[4] != self.run_id or p[6] != self.player_keys.get(requested):
+            conn.send_line("ROOM_ERROR|ROOM_FULL")
+            conn.closing = True
+            return False
+        if profile != self.run_profiles.get(requested, "-"):
+            conn.send_line("ROOM_ERROR|MOD_PROFILE_MISMATCH")
+            conn.closing = True
+            return False
+        old = self.clients.get(requested)
+        conn.slot = requested
+        conn.key = self.player_keys[requested]
+        conn.mod_profile = profile
+        conn.verified = True
+        conn.checkpoints = set(p[3][:400].split(",")) if len(p) >= 4 else set()
+        self.clients[requested] = conn
+        if old and old is not conn:
+            old.close()
+        conn.send_line(f"PLAYER_SLOT|{requested}")
+        conn.send_line(f"ROOM_KEY|{conn.key}")
+        conn.send_line(f"COOP_PROTOCOL|{PROTOCOL_VERSION}")
+        log.info("P%d (%s) took over occupied slot via authenticated REJOIN", requested, conn.peer)
+        self.rejoin_sync(requested)
+        return True
+
+    async def drain_clients(self) -> None:
+        for cl in list(self.clients.values()):
+            if not cl.writer.is_closing():
+                try:
+                    await cl.writer.drain()
+                except Exception:
+                    cl.close()
 
     async def handle_client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         peer_info = writer.get_extra_info("peername")
@@ -1158,34 +1263,63 @@ class CoopRoom:
 
         slot = 1 if 1 not in self.clients else (2 if 2 not in self.clients else None)
         if slot is None:
+            if not self.started or self.ended or self.lost or len(self.pending_clients) >= 4:
+                try:
+                    writer.write(b"ROOM_ERROR|ROOM_FULL\n")
+                    await writer.drain()
+                except Exception:
+                    pass
+                writer.close()
+                return
+            conn = ClientConn(0, reader, writer, ip)
+            self.pending_clients.add(conn)
+            conn.send_line("WELCOME|0")
             try:
-                writer.write(b"ROOM_ERROR|ROOM_FULL\n")
                 await writer.drain()
-            except Exception:
-                pass
-            writer.close()
-            return
-
-        self.empty_since = None
-        conn = ClientConn(slot, reader, writer, ip)
-        self.clients[slot] = conn
-        conn.send_line(f"WELCOME|{slot}")
-        if not self.started:
-            self.snapshot()
-        await writer.drain()
-        log.info("Client %s assigned slot P%d", ip, slot)
+                raw_line = await asyncio.wait_for(reader.readline(), timeout=3.5)
+                if not raw_line or len(raw_line) > 65536:
+                    self.record_strike(ip)
+                    return
+                line = raw_line.decode("utf-8", errors="replace").rstrip("\r\n")
+                if not self.try_rejoin_takeover(conn, line):
+                    if not conn.writer.is_closing():
+                        await conn.writer.drain()
+                    return
+                await self.drain_clients()
+            except asyncio.TimeoutError:
+                log.warning("Rejoin handshake timeout from %s", ip)
+                self.record_strike(ip)
+                return
+            except Exception as exc:
+                log.debug("Rejoin probe (%s) error: %s", ip, exc)
+                return
+            finally:
+                self.pending_clients.discard(conn)
+                if not conn.verified:
+                    conn.close()
+            slot = conn.slot
+        else:
+            self.empty_since = None
+            conn = ClientConn(slot, reader, writer, ip)
+            self.clients[slot] = conn
+            conn.send_line(f"WELCOME|{slot}")
+            if not self.started:
+                self.snapshot()
+            await writer.drain()
+            log.info("Client %s assigned slot P%d", ip, slot)
 
         try:
             while not conn.closing:
-                timeout = 3.5 if not conn.verified else 120.0
+                timeout = 3.5 if not conn.verified else 30.0
                 try:
                     raw_line = await asyncio.wait_for(reader.readline(), timeout=timeout)
                 except asyncio.TimeoutError:
                     if not conn.verified:
                         log.warning("Handshake timeout from %s", ip)
                         self.record_strike(ip)
-                        break
-                    continue
+                    else:
+                        log.info("Client P%d (%s) idle timeout", conn.slot, ip)
+                    break
                 if not raw_line:
                     break
                 if len(raw_line) > 65536:
@@ -1194,9 +1328,7 @@ class CoopRoom:
                 line = raw_line.decode("utf-8", errors="replace").rstrip("\r\n")
                 if line:
                     self.handle_message(conn.slot, line)
-                    for cl in list(self.clients.values()):
-                        if not cl.writer.is_closing():
-                            await cl.writer.drain()
+                    await self.drain_clients()
         except Exception as exc:
             log.debug("Client P%d (%s) error: %s", slot, ip, exc)
         finally:
